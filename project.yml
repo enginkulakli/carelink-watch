@@ -44,7 +44,7 @@ targets:
     sources:
       - path: WatchWidget
       - path: Shared
-      - path: WatchApp/WatchReadingReceiver.swift
+      - path: WatchApp/WatchSharedReading.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.watchkitapp.widget
