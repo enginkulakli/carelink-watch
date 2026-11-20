@@ -17,6 +17,13 @@ final class WatchReadingReceiver: NSObject, WCSessionDelegate {
         }
     }
 
+    // Required WCSessionDelegate lifecycle callbacks on platforms that expose them.
+    func sessionDidBecomeInactive(_ session: WCSession) {}
+
+    func sessionDidDeactivate(_ session: WCSession) {
+        session.activate()
+    }
+
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         guard let data = applicationContext["glucosePayload"] as? Data,
               let payload = try? JSONDecoder().decode(GlucosePayload.self, from: data) else { return }
