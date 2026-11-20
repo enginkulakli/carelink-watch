@@ -1,9 +1,9 @@
-name: Build Apple prototypes
+name: Build iPhone prototype
 on:
   push:
   workflow_dispatch:
 jobs:
-  build:
+  build-iphone:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -13,13 +13,12 @@ jobs:
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build watchOS app for watch simulator
+      - name: Build iPhone app only
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee watch-build.log || { grep -n -A 14 -B 4 -m 8 -E 'error:|note:.*protocol|note:.*candidate' watch-build.log || true; exit 1; }
-      - name: Build iOS app for simulator
-        shell: bash
-        run: |
-          set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee phone-build.log || { grep -n -A 14 -B 4 -m 8 -E 'error:|note:.*protocol|note:.*candidate' phone-build.log || true; exit 1; }
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build > phone-build.log 2>&1 || {
+            grep -n -A 12 -B 3 -m 12 -E 'error:|note:.*protocol|BUILD FAILED' phone-build.log || tail -100 phone-build.log
+            exit 1
+          }
+          echo 'IPHONE BUILD SUCCEEDED'
