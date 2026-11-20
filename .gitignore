@@ -1,0 +1,11 @@
+*.xcodeproj/
+*.xcworkspace/
+.DS_Store
+.build/
+DerivedData/
+*.xcuserstate
+.env
+.env.*
+*token*
+*secret*
+logindata.json
