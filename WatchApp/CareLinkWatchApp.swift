@@ -2,12 +2,14 @@ import SwiftUI
 
 @main
 struct CareLinkWatchApp: App {
+    @StateObject private var receiver = WatchReadingReceiver.shared
+
     init() { WatchReadingReceiver.shared.start() }
 
     var body: some Scene {
         WindowGroup {
             VStack(spacing: 10) {
-                if let payload = WatchSharedReading.load() {
+                if let payload = receiver.payload {
                     let reading = payload.reading
                     Text(payload.isDemo ? "DEMO • TEST VERİSİ" : (reading.isStale ? "ESKİ VERİ" : "GLİKOZ"))
                         .font(.caption)
