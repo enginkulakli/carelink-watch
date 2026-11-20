@@ -1,25 +1,5 @@
 import Foundation
 import WatchConnectivity
-import WidgetKit
-
-/// App Group must match the watch app and widget entitlements in Xcode.
-enum WatchSharedReading {
-    static let suite = "group.com.carelinkwatch.shared"
-    static let key = "lastGlucosePayload"
-
-    static func load() -> GlucosePayload? {
-        guard let data = UserDefaults(suiteName: suite)?.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(GlucosePayload.self, from: data)
-    }
-
-    static func save(_ payload: GlucosePayload) {
-        guard payload.version == 1 else { return }
-        guard (40...400).contains(payload.reading.valueMgDl) else { return }
-        guard payload.reading.measuredAt <= Date().addingTimeInterval(60) else { return }
-        UserDefaults(suiteName: suite)?.set(try? JSONEncoder().encode(payload), forKey: key)
-        WidgetCenter.shared.reloadTimelines(ofKind: "GlucoseComplication")
-    }
-}
 
 final class WatchReadingReceiver: NSObject, WCSessionDelegate {
     static let shared = WatchReadingReceiver()
