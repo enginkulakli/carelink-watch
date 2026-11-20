@@ -24,7 +24,7 @@ targets:
     dependencies:
       - target: CareLinkWatchApp
   CareLinkWatchApp:
-    type: application.watchapp2
+    type: application
     platform: watchOS
     sources:
       - path: WatchApp
@@ -35,6 +35,9 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.enginkulakli.carelinkwatch
         CODE_SIGNING_ALLOWED: NO
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: 'watchos watchsimulator'
+        TARGETED_DEVICE_FAMILY: '4'
     dependencies:
       - target: CareLinkWatchWidget
         embed: true
@@ -51,3 +54,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         CODE_SIGNING_ALLOWED: NO
+        SDKROOT: watchos
+        SUPPORTED_PLATFORMS: 'watchos watchsimulator'
+        TARGETED_DEVICE_FAMILY: '4'
