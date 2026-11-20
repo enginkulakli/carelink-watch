@@ -1,0 +1,30 @@
+name: Build Apple Watch prototype
+on:
+  push:
+    paths:
+      - 'WatchApp/**'
+      - 'WatchWidget/**'
+      - 'Shared/**'
+      - 'project.yml'
+      - '.github/workflows/build-watch.yml'
+  workflow_dispatch:
+jobs:
+  build-watch:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate Xcode project
+        run: xcodegen generate
+      - name: Build Watch app for watchOS simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator CODE_SIGNING_ALLOWED=NO build > watch-build.log 2>&1 || {
+            grep -n -A 16 -B 4 -m 12 -E 'error:|note:.*protocol|BUILD FAILED' watch-build.log || tail -100 watch-build.log
+            exit 1
+          }
+          echo 'WATCH BUILD SUCCEEDED'
