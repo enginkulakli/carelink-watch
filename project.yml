@@ -21,8 +21,6 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGNING_ALLOWED: NO
-    dependencies:
-      - target: CareLinkWatchApp
   CareLinkWatchApp:
     type: application
     platform: watchOS
