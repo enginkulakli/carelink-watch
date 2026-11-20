@@ -9,7 +9,7 @@ struct CareLinkWatchApp: App {
             VStack(spacing: 10) {
                 if let payload = WatchSharedReading.load() {
                     let reading = payload.reading
-                    Text(reading.isStale ? "ESKİ VERİ" : "GLİKOZ")
+                    Text(payload.isDemo ? "DEMO • TEST VERİSİ" : (reading.isStale ? "ESKİ VERİ" : "GLİKOZ"))
                         .font(.caption)
                     Text("\(reading.valueMgDl) \(reading.trend.symbol)")
                         .font(.largeTitle.bold())
