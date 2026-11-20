@@ -7,10 +7,19 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Select Xcode
+        run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build iOS app for simulator
+      - name: Build watchOS app for watch simulator
+        shell: bash
         run: |
-          xcodebuild -project CareLinkWatch.xcodeproj -scheme CareLinkWatchPhone -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+          set -o pipefail
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee watch-build.log || { grep -n -E 'error:|warning:|BUILD FAILED' watch-build.log | tail -70; exit 1; }
+      - name: Build iOS app for simulator
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee phone-build.log || { grep -n -E 'error:|warning:|BUILD FAILED' phone-build.log | tail -70; exit 1; }
