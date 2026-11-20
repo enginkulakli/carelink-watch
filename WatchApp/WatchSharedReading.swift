@@ -4,7 +4,7 @@ import WidgetKit
 /// Shared by watch app and its WidgetKit extension.
 /// Requires a matching App Group entitlement on both targets.
 enum WatchSharedReading {
-    static let suite = "group.com.carelinkwatch.shared"
+    static let suite = "group.com.enginkulakli.carelinkwatch"
     static let key = "lastGlucosePayload"
 
     static func load() -> GlucosePayload? {
