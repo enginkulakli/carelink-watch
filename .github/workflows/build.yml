@@ -17,9 +17,9 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee watch-build.log || { grep -n -E 'error:|warning:|BUILD FAILED' watch-build.log | tail -70; exit 1; }
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee watch-build.log || { grep -n -B 8 -A 24 -E 'error:|BUILD FAILED' watch-build.log | tail -70; exit 1; }
       - name: Build iOS app for simulator
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee phone-build.log || { grep -n -E 'error:|warning:|BUILD FAILED' phone-build.log | tail -70; exit 1; }
+          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build 2>&1 | tee phone-build.log || { grep -n -B 8 -A 24 -E 'error:|BUILD FAILED' phone-build.log | tail -70; exit 1; }
