@@ -33,6 +33,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.enginkulakli.carelinkwatch
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: WatchApp/WatchApp.entitlements
         SDKROOT: watchos
         SUPPORTED_PLATFORMS: 'watchos watchsimulator'
         TARGETED_DEVICE_FAMILY: '4'
@@ -52,6 +53,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
         CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_ENTITLEMENTS: WatchWidget/WatchWidget.entitlements
         SDKROOT: watchos
         SUPPORTED_PLATFORMS: 'watchos watchsimulator'
         TARGETED_DEVICE_FAMILY: '4'
