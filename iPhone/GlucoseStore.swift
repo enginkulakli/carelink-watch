@@ -28,7 +28,9 @@ final class GlucoseStore: ObservableObject {
         loading = true
         defer { loading = false }
         do {
-            reading = try await source.latestReading()
+            let updated = try await source.latestReading()
+            reading = updated
+            WatchReadingSender.shared.send(updated)
             errorMessage = nil
         } catch {
             errorMessage = "Veri alınamadı. CareLink uygulamasını kontrol edin."
