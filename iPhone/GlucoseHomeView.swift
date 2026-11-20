@@ -49,6 +49,6 @@ struct GlucoseHomeView: View {
 @main
 struct CareLinkWatchPhoneApp: App {
     var body: some Scene {
-        WindowGroup { GlucoseHomeView() }
+        WindowGroup { GlucoseHomeView().onAppear { WatchReadingSender.shared.start() } }
     }
 }
