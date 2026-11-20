@@ -24,7 +24,7 @@ targets:
     dependencies:
       - target: CareLinkWatchApp
   CareLinkWatchApp:
-    type: application
+    type: application.watchapp2
     platform: watchOS
     sources:
       - path: WatchApp
