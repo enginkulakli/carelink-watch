@@ -3,12 +3,12 @@ import WidgetKit
 
 struct GlucoseEntry: TimelineEntry {
     let date: Date
-    let reading: GlucoseReading
+    let reading: GlucoseReading?
 }
 
 struct GlucoseProvider: TimelineProvider {
     func placeholder(in context: Context) -> GlucoseEntry {
-        GlucoseEntry(date: .now, reading: DemoGlucose.reading)
+        GlucoseEntry(date: .now, reading: WatchSharedReading.load()?.reading)
     }
 
     func getSnapshot(in context: Context, completion: @escaping (GlucoseEntry) -> Void) {
@@ -31,23 +31,23 @@ struct GlucoseComplicationView: View {
             switch family {
             case .accessoryCircular:
                 VStack(spacing: 1) {
-                    Text(reading.isStale ? "ESKİ" : "\(reading.valueMgDl)")
+                    Text(reading == nil ? "—" : (reading!.isStale ? "ESKİ" : "\(reading!.valueMgDl)"))
                         .font(.system(size: 19, weight: .bold, design: .rounded))
                         .minimumScaleFactor(0.6)
-                    Text(reading.trend.symbol).font(.caption2)
+                    Text(reading?.trend.symbol ?? "?").font(.caption2)
                 }
             case .accessoryRectangular:
                 VStack(alignment: .leading, spacing: 2) {
                     Text("GLİKOZ").font(.caption2)
-                    Text(reading.isStale ? "Veri eski" : "\(reading.valueMgDl) mg/dL \(reading.trend.symbol)")
+                    Text(reading == nil ? "Veri yok" : (reading!.isStale ? "Veri eski" : "\(reading!.valueMgDl) mg/dL \(reading!.trend.symbol)"))
                         .font(.headline)
                         .minimumScaleFactor(0.7)
-                    Text(reading.measuredAt, style: .time).font(.caption2)
+                    if let reading { Text(reading.measuredAt, style: .time).font(.caption2) }
                 }
             case .accessoryInline:
-                Text(reading.isStale ? "Glikoz: veri eski" : "Glikoz \(reading.valueMgDl) \(reading.trend.symbol)")
+                Text(reading == nil ? "Glikoz: veri yok" : (reading!.isStale ? "Glikoz: veri eski" : "Glikoz \(reading!.valueMgDl) \(reading!.trend.symbol)"))
             default:
-                Text("\(reading.valueMgDl) \(reading.trend.symbol)")
+                Text(reading.map { "\($0.valueMgDl) \($0.trend.symbol)" } ?? "Veri yok")
             }
         }
         .containerBackground(for: .widget) { Color.clear }
