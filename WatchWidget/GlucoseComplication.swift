@@ -20,6 +20,9 @@ struct GlucoseProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
         let now = Date()
+        if !context.isPreview {
+            WatchSharedReading.recordTimelineRequest(at: now)
+        }
         let payload = WatchSharedReading.load()
         let measurement = payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
         Self.log.notice("Timeline requested; measurement read: \(measurement, privacy: .public)")
@@ -77,7 +80,7 @@ struct GlucoseComplicationView: View {
 }
 
 struct GlucoseComplication: Widget {
-    let kind = "GlucoseComplication"
+    let kind = WatchSharedReading.complicationKind
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: GlucoseProvider()) { entry in
             GlucoseComplicationView(entry: entry)
