@@ -14,11 +14,22 @@ final class CalendarTestStore: ObservableObject {
     private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "CalendarRefresh")
     private static let timestampPrefix = "CareLink measuredAt: "
     private static let calendarTitle = "CareLink Test"
+    private static let automaticKey = "calendarTest.automaticWrites"
     private static let selectionKey = "calendarTest.selectedCalendar"
     private static let marker = URL(string: "carelink-calendar-poc://test-reading/v1")!
 
     private let events = EKEventStore()
     private let defaults = UserDefaults.standard
+    @Published var automaticWrites = UserDefaults.standard.object(forKey: CalendarTestStore.automaticKey) as? Bool ?? {
+        #if CALENDAR_POC
+        true
+        #else
+        false
+        #endif
+    }() {
+        didSet { defaults.set(automaticWrites, forKey: Self.automaticKey) }
+    }
+    @Published var manualTiming: CalendarTestSnapshot.Timing = .standard
     @Published private(set) var choices: [EKCalendar] = []
     @Published private(set) var selected: EKCalendar?
     @Published private(set) var hasAccess = false
@@ -67,9 +78,14 @@ final class CalendarTestStore: ObservableObject {
         message = selected == nil ? "Test takvimi artık kullanılamıyor." : nil
     }
 
-    func write(_ reading: GlucoseReading, trigger: Trigger = .manual) {
+    func write(_ reading: GlucoseReading, trigger: Trigger = .manual, timing: CalendarTestSnapshot.Timing = .standard) {
         // Automatic runs never request access or pick a calendar.
-        if trigger != .manual && defaults.string(forKey: Self.selectionKey) == nil { return }
+        if trigger != .manual {
+            guard automaticWrites, defaults.string(forKey: Self.selectionKey) != nil else {
+                Self.log.debug("Automatic calendar write skipped; disabled or no calendar selected")
+                return
+            }
+        }
         let origin = trigger.rawValue
         guard let calendar = writableSelection() else {
             let status = EKEventStore.authorizationStatus(for: .event).rawValue
@@ -77,16 +93,24 @@ final class CalendarTestStore: ObservableObject {
             return
         }
         let now = Date()
-        guard let snapshot = CalendarTestSnapshot(reading: reading, now: now) else {
+        guard let snapshot = CalendarTestSnapshot(reading: reading, now: now, timing: timing) else {
             Self.log.info("Calendar write skipped (\(origin, privacy: .public)); future measurement")
             message = "Ölçüm saati ileride görünüyor. Pompa saatini kontrol edin."
             return
         }
         let existing = testEvents(in: calendar, now: now)
         let latest = existing.compactMap(measurementDate).max()
-        if let latest, reading.measuredAt < latest ||
-            (trigger != .manual && reading.measuredAt == latest && existing.count == 1) {
-            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); measurement already recorded or older")
+        switch CalendarTestSnapshot.WriteDecision(
+            reading: reading, latest: latest, eventCount: existing.count, manual: trigger == .manual
+        ) {
+        case .save: break
+        case .older:
+            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); older measurement")
+            message = "Takvimde daha yeni bir ölçüm var."
+            return
+        case .alreadyRecorded:
+            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); measurement already recorded")
+            message = "Son ölçüm Takvim’de kayıtlı."
             return
         }
         let event = existing.first ?? EKEvent(eventStore: events)
@@ -104,9 +128,16 @@ final class CalendarTestStore: ObservableObject {
             }
             try events.commit()
             defaults.set(event.eventIdentifier, forKey: eventKey(for: calendar))
-            let stale = reading.isStale(at: snapshot.start)
-            Self.log.info("Calendar event saved (\(origin, privacy: .public)); stale at event start: \(stale, privacy: .public)")
-            message = "Etkinlik iPhone’a yazıldı. Takvim’de ve Watch kadranında kontrol edin."
+            let mode = timing.rawValue
+            Self.log.info("Calendar event saved (\(origin, privacy: .public)); timing: \(mode, privacy: .public)")
+            let start = snapshot.start.formatted(date: .omitted, time: .shortened)
+            let end = snapshot.end.formatted(date: .omitted, time: .shortened)
+            let source = switch trigger {
+            case .manual: "Manuel"
+            case .foreground: "Otomatik"
+            case .background: "Arka plan"
+            }
+            message = "\(source) yazım tamamlandı. Etkinlik \(start)–\(end)."
         } catch {
             events.reset()
             Self.log.error("Calendar write failed (\(origin, privacy: .public)); error code: \((error as NSError).code, privacy: .public)")
