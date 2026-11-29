@@ -11,10 +11,17 @@ struct CareLinkWatchApp: App {
             VStack(spacing: 10) {
                 if let payload = receiver.payload {
                     let reading = payload.reading
-                    Text(payload.isDemo ? "DEMO • TEST VERİSİ" : (reading.isStale ? "ESKİ VERİ" : "GLİKOZ"))
-                        .font(.caption)
+                    if payload.isDemo {
+                        Text("DEMO • TEST VERİSİ").font(.caption)
+                    }
+                    TimelineView(.periodic(from: .now, by: 15)) { context in
+                        if reading.isStale(at: context.date) {
+                            Text("ESKİ VERİ").font(.caption.bold()).foregroundStyle(.orange)
+                        }
+                    }
                     Text("\(reading.valueMgDl) \(reading.trend.symbol)")
                         .font(.largeTitle.bold())
+                    Text("mg/dL").font(.caption2)
                     Text(reading.measuredAt, style: .time).font(.caption2)
                 } else {
                     Text("Veri bekleniyor").font(.headline)

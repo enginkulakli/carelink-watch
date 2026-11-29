@@ -16,8 +16,12 @@ struct GlucoseProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
-        let entry = GlucoseEntry(date: .now, payload: WatchSharedReading.load())
-        completion(Timeline(entries: [entry], policy: .after(Date().addingTimeInterval(15 * 60))))
+        let now = Date()
+        let payload = WatchSharedReading.load()
+        let entries = (payload?.timelineDates(from: now) ?? [now]).map {
+            GlucoseEntry(date: $0, payload: payload)
+        }
+        completion(Timeline(entries: entries, policy: .never))
     }
 }
 
@@ -25,38 +29,45 @@ struct GlucoseComplicationView: View {
     let entry: GlucoseEntry
     @Environment(\.widgetFamily) private var family
 
-    private var label: String {
-        guard let payload = entry.payload else { return "Veri yok" }
-        if payload.isDemo { return "DEMO" }
-        if payload.reading.isStale { return "ESKİ" }
-        return "\(payload.reading.valueMgDl)"
-    }
-
     var body: some View {
         Group {
-            switch family {
-            case .accessoryCircular:
-                VStack(spacing: 1) {
-                    Text(label).font(.system(size: 17, weight: .bold, design: .rounded))
-                    Text(entry.payload?.isDemo == true ? "TEST" : (entry.payload?.reading.trend.symbol ?? "?"))
-                        .font(.caption2)
-                }
-            case .accessoryRectangular:
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(entry.payload?.isDemo == true ? "DEMO • TEST" : "GLİKOZ").font(.caption2)
-                    Text(entry.payload?.isDemo == true ? "Gerçek ölçüm değil" : (entry.payload.map { "\($0.reading.valueMgDl) mg/dL \($0.reading.trend.symbol)" } ?? "Veri yok"))
-                        .font(.headline).minimumScaleFactor(0.7)
-                    if let reading = entry.payload?.reading {
-                        Text(reading.measuredAt, style: .time).font(.caption2)
-                    }
-                }
-            case .accessoryInline:
-                Text(entry.payload?.isDemo == true ? "DEMO: test verisi" : (entry.payload.map { "Glikoz \($0.reading.valueMgDl) \($0.reading.trend.symbol)" } ?? "Glikoz: veri yok"))
-            default:
-                Text(label)
+            if let payload = entry.payload {
+                readingView(payload)
+            } else {
+                Text("Veri yok")
             }
         }
         .containerBackground(for: .widget) { Color.clear }
+    }
+
+    @ViewBuilder
+    private func readingView(_ payload: GlucosePayload) -> some View {
+        let reading = payload.reading
+        let stale = reading.isStale(at: entry.date)
+        let value = "\(reading.valueMgDl) \(reading.trend.symbol)"
+        let time = reading.measuredAt.formatted(date: .omitted, time: .shortened)
+        switch family {
+        case .accessoryCircular:
+            VStack(spacing: 0) {
+                Text(payload.isDemo ? "DEMO" : "mg/dL").font(.system(size: 8))
+                Text(value).font(.caption.bold())
+                Text(stale ? "ESKİ VERİ" : time).font(.system(size: 8))
+            }
+            .minimumScaleFactor(0.65)
+        case .accessoryRectangular:
+            VStack(alignment: .leading, spacing: 1) {
+                Text(payload.isDemo ? "DEMO" : "GLİKOZ").font(.caption2)
+                Text("\(value) mg/dL").font(.headline)
+                Text(stale ? "ESKİ VERİ · \(time)" : time).font(.caption2)
+            }
+            .minimumScaleFactor(0.7)
+        default:
+            if stale {
+                Text(payload.isDemo ? "DEMO · ESKİ VERİ" : "ESKİ VERİ")
+            } else {
+                Text(payload.isDemo ? "DEMO \(value) · \(time)" : "\(value) · \(time)")
+            }
+        }
     }
 }
 

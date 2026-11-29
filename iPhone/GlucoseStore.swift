@@ -1,39 +1,126 @@
-import Foundation
+import BackgroundTasks
 import Combine
-
-protocol GlucoseDataSource {
-    func latestReading() async throws -> GlucoseReading
-}
-
-struct DemoGlucoseDataSource: GlucoseDataSource {
-    func latestReading() async throws -> GlucoseReading {
-        DemoGlucose.reading
-    }
-}
+import Foundation
 
 @MainActor
 final class GlucoseStore: ObservableObject {
-    @Published private(set) var reading: GlucoseReading?
-    @Published private(set) var errorMessage: String?
-    @Published private(set) var loading = false
+    static let shared = GlucoseStore()
+    static let refreshID = "com.enginkulakli.carelinkwatch.refresh"
+    private static let interval = 300.0
 
-    private let source: GlucoseDataSource
-
-    init(source: GlucoseDataSource = DemoGlucoseDataSource()) {
-        self.source = source
+    @Published private(set) var payload: GlucosePayload?
+    @Published private(set) var hasSession = false
+    @Published private(set) var isRefreshing = false
+    @Published var message: String?
+    @Published var isImportingSession = false
+    @Published var isDemo = false {
+        didSet {
+            guard isDemo != oldValue else { return }
+            publish(nil)
+            if isDemo { showDemo() }
+        }
+    }
+    @Published var mode: DemoGlucose.Mode = .fixed {
+        didSet {
+            step = 0
+            if isDemo { showDemo() }
+        }
+    }
+    @Published var useIstanbulPumpTime = UserDefaults.standard.bool(forKey: "istanbulPumpTime") {
+        didSet {
+            UserDefaults.standard.set(useIstanbulPumpTime, forKey: "istanbulPumpTime")
+            if !isDemo { publish(nil) }
+        }
     }
 
-    func refresh() async {
-        guard !loading else { return }
-        loading = true
-        defer { loading = false }
+    private let careLink = CareLinkAuthCoordinator()
+    private var step: UInt = 0
+
+    private init() {
+        do { hasSession = try careLink.hasSession() }
+        catch { message = "Güvenli oturum deposu okunamadı." }
+    }
+
+    func importSession(_ url: URL) {
+        guard !isRefreshing else { return }
         do {
-            let updated = try await source.latestReading()
-            reading = updated
-            WatchReadingSender.shared.send(updated)
-            errorMessage = nil
+            try careLink.importSession(url)
+            hasSession = true
+            message = nil
+            publish(nil)
+            isDemo = false
+            scheduleBackground()
         } catch {
-            errorMessage = "Veri alınamadı. CareLink uygulamasını kontrol edin."
+            message = CareLinkError.invalidSession.message
         }
+    }
+
+    func disconnect() {
+        guard !isRefreshing else { return }
+        do {
+            try careLink.disconnect()
+            hasSession = false
+            message = nil
+            if !isDemo { publish(nil) }
+            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshID)
+        } catch {
+            message = "Oturum silinemedi. Yeniden deneyin."
+        }
+    }
+
+    private func publish(_ updated: GlucosePayload?) {
+        payload = updated
+        WatchReadingSender.shared.send(updated)
+    }
+
+    private func showDemo() {
+        let reading = DemoGlucose.reading(mode: mode, step: step)
+        step &+= 1
+        publish(GlucosePayload(reading: reading, isDemo: true))
+    }
+
+    func refresh(allowDemo: Bool = true) async {
+        guard !isRefreshing, !Task.isCancelled else { return }
+        if isDemo {
+            if allowDemo { showDemo() }
+            return
+        }
+        guard hasSession else { return }
+        isRefreshing = true
+        defer { isRefreshing = false }
+        do {
+            let zone = useIstanbulPumpTime ? TimeZone(identifier: "Europe/Istanbul") : nil
+            let reading = try await careLink.fetch(pumpTimeZone: zone)
+            try Task.checkCancellation()
+            let updated = GlucosePayload(reading: reading, isDemo: false)
+            if updated.supersedes(payload) { publish(updated) }
+            message = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            let failure = error as? CareLinkError ?? .unavailable
+            switch failure {
+            case .invalidSession, .followerRequired, .patientSelection, .unverifiedUnit, .invalidReading:
+                if payload != nil { publish(nil) }
+            case .unavailable, .expired:
+                break
+            }
+            message = failure.message
+        }
+    }
+
+    func refreshWhileActive() async {
+        scheduleBackground()
+        while !Task.isCancelled {
+            await refresh()
+            do { try await Task.sleep(for: .seconds(Self.interval)) }
+            catch { return }
+        }
+    }
+
+    func scheduleBackground() {
+        guard hasSession else { return }
+        let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
+        request.earliestBeginDate = .now.addingTimeInterval(Self.interval)
+        try? BGTaskScheduler.shared.submit(request)
     }
 }

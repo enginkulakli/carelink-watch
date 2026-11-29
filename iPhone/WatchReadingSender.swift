@@ -14,11 +14,10 @@ final class WatchReadingSender: NSObject, WCSessionDelegate {
         flushIfReady()
     }
 
-    func send(_ reading: GlucoseReading) {
+    func send(_ payload: GlucosePayload?) {
         guard WCSession.isSupported() else { return }
-        pendingPayload = try? JSONEncoder().encode(GlucosePayload(reading: reading))
+        pendingPayload = try? JSONEncoder().encode(GlucoseSnapshot(sentAt: .now, payload: payload))
         start()
-        flushIfReady()
     }
 
     private func flushIfReady() {
@@ -26,8 +25,12 @@ final class WatchReadingSender: NSObject, WCSessionDelegate {
         guard session.activationState == .activated,
               session.isPaired, session.isWatchAppInstalled,
               let data = pendingPayload else { return }
+        let context = ["glucoseSnapshot": data]
+        if session.isReachable {
+            session.sendMessage(context, replyHandler: nil, errorHandler: nil)
+        }
         do {
-            try session.updateApplicationContext(["glucosePayload": data])
+            try session.updateApplicationContext(context)
             pendingPayload = nil
         } catch {
             // Retain the latest snapshot for a later attempt; never log glucose data.

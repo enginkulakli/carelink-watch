@@ -1,47 +1,86 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct GlucoseHomeView: View {
-    @StateObject private var store = GlucoseStore()
+    @StateObject private var store = GlucoseStore.shared
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Text("DEMO • GERÇEK CARELINK VERİSİ DEĞİL")
-                    .font(.caption.bold())
-                    .foregroundStyle(.orange)
-
-                if let reading = store.reading {
-                    Text(reading.isStale ? "ESKİ VERİ" : "Son glikoz ölçümü")
-                        .font(.headline)
-                    HStack(alignment: .firstTextBaseline) {
-                        Text("\(reading.valueMgDl)")
-                            .font(.system(size: 64, weight: .bold, design: .rounded))
-                        Text("mg/dL").font(.headline)
-                        Text(reading.trend.symbol).font(.largeTitle)
+            ScrollView {
+                VStack(spacing: 16) {
+                    Toggle("Demo", isOn: $store.isDemo)
+                        .disabled(store.isRefreshing)
+                    if store.isDemo {
+                        Text("DEMO • TEST VERİSİ")
+                            .font(.caption.bold())
+                            .foregroundStyle(.orange)
+                        Picker("Demo modu", selection: $store.mode) {
+                            ForEach(DemoGlucose.Mode.allCases) { mode in
+                                Text(mode.title).tag(mode)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                    } else {
+                        Toggle("Pompa saati İstanbul (UTC+3)", isOn: $store.useIstanbulPumpTime)
+                            .disabled(store.isRefreshing)
+                        Button("Mac oturum dosyasını aktar") { store.isImportingSession = true }
+                            .disabled(store.isRefreshing)
+                        if store.hasSession {
+                            Button("Bağlantıyı kes", role: .destructive) { store.disconnect() }
+                                .disabled(store.isRefreshing)
+                        }
                     }
-                    Text("Ölçüm: \(reading.measuredAt.formatted(date: .abbreviated, time: .shortened))")
-                        .font(.caption)
-                } else {
-                    ContentUnavailableView("Henüz ölçüm yok", systemImage: "waveform.path.ecg")
-                }
 
-                if let errorMessage = store.errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
-                }
+                    if let payload = store.payload {
+                        let reading = payload.reading
+                        TimelineView(.periodic(from: .now, by: 15)) { context in
+                            Text(reading.isStale(at: context.date) ? "ESKİ VERİ" : payload.isDemo ? "Son demo değeri" : "Son CareLink ölçümü")
+                                .font(.headline)
+                        }
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("\(reading.valueMgDl)")
+                                .font(.system(size: 64, weight: .bold, design: .rounded))
+                            Text("mg/dL").font(.headline)
+                            Text(reading.trend.symbol).font(.largeTitle)
+                        }
+                        Text("Ölçüm: \(reading.measuredAt.formatted(date: .abbreviated, time: .shortened))")
+                            .font(.caption)
+                    } else {
+                        ContentUnavailableView("Henüz ölçüm yok", systemImage: "waveform.path.ecg")
+                    }
 
-                Button("Yenile") {
-                    Task { await store.refresh() }
-                }
-                .disabled(store.loading)
+                    Button("Yenile") { Task { await store.refresh() } }
+                        .disabled(store.isRefreshing || (!store.hasSession && !store.isDemo))
+                    if store.isRefreshing { ProgressView() }
+                    if let message = store.message, !store.isDemo {
+                        Text(message).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if !store.isDemo && !store.hasSession {
+                        Text("CareLink oturumu bağlı değil.").font(.footnote).foregroundStyle(.secondary)
+                    }
 
-                Text("Yalnızca görüntüleme prototipi. Tedavi kararlarında resmî CareLink ve pompa verilerini kullanın.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                    Text("Yalnızca görüntüleme prototipi. Tedavi kararlarında resmî CareLink ve pompa verilerini kullanın.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                }
+                .padding()
             }
-            .padding()
             .navigationTitle("CareLink Watch")
-            .task { await store.refresh() }
+            .fileImporter(isPresented: $store.isImportingSession, allowedContentTypes: [.json]) { result in
+                switch result {
+                case .success(let url):
+                    store.importSession(url)
+                    Task { await store.refresh() }
+                case .failure:
+                    store.message = CareLinkError.invalidSession.message
+                }
+            }
+            .task(id: scenePhase) {
+                guard scenePhase == .active else { return }
+                await store.refreshWhileActive()
+            }
         }
     }
 }
@@ -50,5 +89,9 @@ struct GlucoseHomeView: View {
 struct CareLinkWatchPhoneApp: App {
     var body: some Scene {
         WindowGroup { GlucoseHomeView().onAppear { WatchReadingSender.shared.start() } }
+            .backgroundTask(.appRefresh(GlucoseStore.refreshID)) {
+                await GlucoseStore.shared.scheduleBackground()
+                await GlucoseStore.shared.refresh(allowDemo: false)
+            }
     }
 }

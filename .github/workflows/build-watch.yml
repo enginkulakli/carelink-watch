@@ -23,7 +23,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchApp -configuration Debug -sdk watchsimulator CODE_SIGNING_ALLOWED=NO build > watch-build.log 2>&1 || {
+          xcodebuild -project CareLinkWatch.xcodeproj -scheme CareLinkWatchApp -configuration Debug -destination 'generic/platform=watchOS Simulator' CODE_SIGNING_ALLOWED=NO build > watch-build.log 2>&1 || {
             grep -n -A 16 -B 4 -m 12 -E 'error:|note:.*protocol|BUILD FAILED' watch-build.log || tail -100 watch-build.log
             exit 1
           }
