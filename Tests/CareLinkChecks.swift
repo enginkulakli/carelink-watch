@@ -2,6 +2,11 @@ import Foundation
 
 @main
 enum CareLinkChecks {
+    private static func require<T>(_ value: T?) throws -> T {
+        guard let value else { throw CareLinkError.invalidReading }
+        return value
+    }
+
     static func main() throws {
         let now = Date(timeIntervalSince1970: 1_700_000_600)
         let measuredAt = Date(timeIntervalSince1970: 1_700_000_000)
@@ -59,6 +64,16 @@ enum CareLinkChecks {
         precondition(direct.isStale(at: direct.staleAt))
         precondition(payload.timelineDates(from: now) == [now, direct.staleAt])
         precondition(!payload.supersedes(payload))
+        let calendar = try require(CalendarTestSnapshot(reading: direct, now: now))
+        precondition(calendar.title.hasPrefix("126 ↘"))
+        precondition(calendar.start == now.addingTimeInterval(30))
+        precondition(calendar.end == direct.staleAt)
+        let nearExpiry = direct.staleAt.addingTimeInterval(-20)
+        let staleCalendar = try require(CalendarTestSnapshot(reading: direct, now: nearExpiry))
+        precondition(staleCalendar.title.hasPrefix("ESKİ 126 ↘"))
+        precondition(staleCalendar.end.timeIntervalSince(staleCalendar.start) == 600)
+        precondition(CalendarTestSnapshot(reading: direct, now: measuredAt.addingTimeInterval(-61)) == nil)
+
         let snapshot = GlucoseSnapshot(sentAt: now, payload: nil)
         let decoded = try JSONDecoder().decode(GlucoseSnapshot.self, from: JSONEncoder().encode(snapshot))
         precondition(decoded == snapshot && decoded.isValid(at: now))

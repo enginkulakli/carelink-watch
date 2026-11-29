@@ -10,10 +10,24 @@ settings:
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
-targets:
-  CareLinkWatchPhone:
+targetTemplates:
+  CareLinkPhone:
     type: application
     platform: iOS
+    sources:
+      - path: iPhone
+      - path: PhoneWidget/PhoneWidgetState.swift
+      - path: PhoneWidget/PhoneWidgetStorage.swift
+      - path: Shared
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: "Seçtiğiniz test takviminde CareLink ölçüm etkinliğini yazmak, güncellemek ve silmek için takvim erişimi gerekir."
+        TARGETED_DEVICE_FAMILY: "1"
+targets:
+  CareLinkWatchPhone:
+    templates: [CareLinkPhone]
     info:
       path: iPhone/Info.plist
       properties:
@@ -22,22 +36,20 @@ targets:
           - com.enginkulakli.carelinkwatch.refresh
         UIBackgroundModes:
           - fetch
-    sources:
-      - path: iPhone
-      - path: PhoneWidget/PhoneWidgetState.swift
-      - path: PhoneWidget/PhoneWidgetStorage.swift
-      - path: Shared
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch
-        GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        TARGETED_DEVICE_FAMILY: "1"
     dependencies:
       - target: CareLinkWatchApp
         embed: true
       - target: CareLinkPhoneWidget
         embed: true
+  CareLinkCalendarPoC:
+    templates: [CareLinkPhone]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.calendarpoc
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) CALENDAR_POC"
   CareLinkPhoneWidget:
     type: app-extension
     platform: iOS
@@ -107,3 +119,7 @@ schemes:
     build:
       targets:
         CareLinkWatchApp: all
+  CareLinkCalendarPoC:
+    build:
+      targets:
+        CareLinkCalendarPoC: all
