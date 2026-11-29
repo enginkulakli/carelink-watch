@@ -1,12 +1,15 @@
 import BackgroundTasks
 import Combine
 import Foundation
+import OSLog
+import UIKit
 
 @MainActor
 final class GlucoseStore: ObservableObject {
     static let shared = GlucoseStore()
     static let refreshID = "com.enginkulakli.carelinkwatch.refresh"
     private static let interval = 300.0
+    private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "BackgroundRefresh")
 
     @Published private(set) var payload: GlucosePayload?
     @Published private(set) var hasSession = false
@@ -93,7 +96,12 @@ final class GlucoseStore: ObservableObject {
             let reading = try await careLink.fetch(pumpTimeZone: zone)
             try Task.checkCancellation()
             let updated = GlucosePayload(reading: reading, isDemo: false)
-            if updated.supersedes(payload) { publish(updated) }
+            if updated.supersedes(payload) {
+                publish(updated)
+                if !allowDemo { Self.log.info("Background refresh published a new snapshot") }
+            } else if !allowDemo {
+                Self.log.info("Background refresh received no newer snapshot")
+            }
             message = nil
         } catch {
             guard !Task.isCancelled else { return }
@@ -104,6 +112,7 @@ final class GlucoseStore: ObservableObject {
             case .unavailable, .expired:
                 break
             }
+            if !allowDemo { Self.log.info("Background CareLink fetch failed") }
             message = failure.message
         }
     }
@@ -117,10 +126,24 @@ final class GlucoseStore: ObservableObject {
         }
     }
 
+    func refreshInBackground() async {
+        Self.log.info("Background refresh started")
+        scheduleBackground()
+        await refresh(allowDemo: false)
+        if Task.isCancelled { Self.log.info("Background refresh cancelled") }
+    }
+
     func scheduleBackground() {
         guard hasSession else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
         request.earliestBeginDate = .now.addingTimeInterval(Self.interval)
-        try? BGTaskScheduler.shared.submit(request)
+        let status = UIApplication.shared.backgroundRefreshStatus.rawValue
+        do {
+            try BGTaskScheduler.shared.submit(request)
+            Self.log.info("Refresh request submitted; background refresh status: \(status, privacy: .public)")
+        } catch {
+            let code = (error as NSError).code
+            Self.log.error("Refresh request rejected; scheduler code: \(code, privacy: .public), background refresh status: \(status, privacy: .public)")
+        }
     }
 }

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct GlucoseHomeView: View {
@@ -27,6 +28,11 @@ struct GlucoseHomeView: View {
                         Button("Mac oturum dosyasını aktar") { store.isImportingSession = true }
                             .disabled(store.isRefreshing)
                         if store.hasSession {
+                            if UIApplication.shared.backgroundRefreshStatus != .available {
+                                Text("Arka planda yenileme kullanılamıyor. Yeni ölçüm için uygulamayı açın.")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
                             Button("Bağlantıyı kes", role: .destructive) { store.disconnect() }
                                 .disabled(store.isRefreshing)
                         }
@@ -90,8 +96,7 @@ struct CareLinkWatchPhoneApp: App {
     var body: some Scene {
         WindowGroup { GlucoseHomeView().onAppear { WatchReadingSender.shared.start() } }
             .backgroundTask(.appRefresh(GlucoseStore.refreshID)) {
-                await GlucoseStore.shared.scheduleBackground()
-                await GlucoseStore.shared.refresh(allowDemo: false)
+                await GlucoseStore.shared.refreshInBackground()
             }
     }
 }

@@ -1,8 +1,10 @@
 import Foundation
+import OSLog
 import WidgetKit
 
 enum WatchSharedReading {
     static let suite = "group.com.enginkulakli.carelinkwatch"
+    private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "WatchSync")
     private static let key = "lastGlucosePayload"
 
     private static var sharedDefaults: UserDefaults? {
@@ -39,6 +41,9 @@ enum WatchSharedReading {
             UserDefaults.standard.removeObject(forKey: key)
             UserDefaults.standard.removeObject(forKey: snapshotKey)
             WidgetCenter.shared.reloadTimelines(ofKind: "GlucoseComplication")
+            log.info("Watch snapshot saved; complication reload requested")
+        } else {
+            log.info("Watch snapshot saved locally; complication App Group unavailable")
         }
     }
 }

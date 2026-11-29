@@ -1,9 +1,11 @@
 import Foundation
+import OSLog
 import WatchConnectivity
 
 /// Keeps the latest snapshot until the WatchConnectivity session is ready.
 final class WatchReadingSender: NSObject, WCSessionDelegate {
     static let shared = WatchReadingSender()
+    private let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "WatchSync")
     private var pendingPayload: Data?
 
     func start() {
@@ -32,8 +34,10 @@ final class WatchReadingSender: NSObject, WCSessionDelegate {
         do {
             try session.updateApplicationContext(context)
             pendingPayload = nil
+            log.info("Latest snapshot queued for Watch")
         } catch {
-            // Retain the latest snapshot for a later attempt; never log glucose data.
+            // Retain the latest snapshot for a later attempt.
+            log.error("Could not queue latest snapshot for Watch")
         }
     }
 
