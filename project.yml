@@ -6,13 +6,26 @@ options:
     watchOS: "10.0"
 settings:
   base:
-    SWIFT_VERSION: "5.9"
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
 targets:
   CareLinkWatchPhone:
     type: application
     platform: iOS
+    info:
+      path: iPhone/Info.plist
+      properties:
+        UILaunchScreen: {}
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.enginkulakli.carelinkwatch.refresh
+        UIBackgroundModes:
+          - fetch
     sources:
       - path: iPhone
+      - path: PhoneWidget/PhoneWidgetState.swift
+      - path: PhoneWidget/PhoneWidgetStorage.swift
       - path: Shared
     settings:
       base:
@@ -20,7 +33,30 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1"
-        CODE_SIGNING_ALLOWED: NO
+    dependencies:
+      - target: CareLinkWatchApp
+        embed: true
+      - target: CareLinkPhoneWidget
+        embed: true
+  CareLinkPhoneWidget:
+    type: app-extension
+    platform: iOS
+    info:
+      path: PhoneWidget/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    sources:
+      - path: PhoneWidget
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.phonewidget
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        TARGETED_DEVICE_FAMILY: "1"
   CareLinkWatchApp:
     type: application
     platform: watchOS
@@ -31,8 +67,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.watchkitapp
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_WKApplication: YES
         INFOPLIST_KEY_WKCompanionAppBundleIdentifier: com.enginkulakli.carelinkwatch
-        CODE_SIGNING_ALLOWED: NO
         CODE_SIGN_ENTITLEMENTS: WatchApp/WatchApp.entitlements
         SDKROOT: watchos
         SUPPORTED_PLATFORMS: 'watchos watchsimulator'
@@ -43,6 +79,13 @@ targets:
   CareLinkWatchWidget:
     type: app-extension
     platform: watchOS
+    info:
+      path: WatchWidget/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
     sources:
       - path: WatchWidget
       - path: Shared
@@ -51,9 +94,16 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.watchkitapp.widget
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_NSExtension_NSExtensionPointIdentifier: com.apple.widgetkit-extension
-        CODE_SIGNING_ALLOWED: NO
         CODE_SIGN_ENTITLEMENTS: WatchWidget/WatchWidget.entitlements
         SDKROOT: watchos
         SUPPORTED_PLATFORMS: 'watchos watchsimulator'
         TARGETED_DEVICE_FAMILY: '4'
+schemes:
+  CareLinkWatchPhone:
+    build:
+      targets:
+        CareLinkWatchPhone: all
+  CareLinkWatchApp:
+    build:
+      targets:
+        CareLinkWatchApp: all

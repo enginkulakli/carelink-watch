@@ -1,29 +1,50 @@
-# CareLink entegrasyonu: kaynak incelemesi
+# CareLink canlı veri prototipi
 
-## Birincil referans
-https://github.com/ondrej1024/carelink-python-client
+iPhone, Mac testinde kullanılan [CareLink Python istemcisinin](https://github.com/ondrej1024/carelink-python-client) Türkiye/EU takipçi oturumunu içe aktarır. Giriş Medtronic sayfasında Mac üzerinden yapılır. iPhone kayıtlı oturumu aygıta özel Keychain’de tutar ve erişim yetkisi sona erdiğinde yenilemeyi bir kez dener. Oturum dosyası parola kadar hassastır. Aktarım için yalnızca güvenilen yerel bir yöntem, örneğin AirDrop, kullanın. Dosyayı iPhone’da yerel depodan seçin ve içe aktarma sonrası aktarım kopyasını silin. GitHub, sohbet, e-posta ve bulut klasörlerine yüklemeyin. Aynı oturum dosyasını Mac ve iPhone’da eşzamanlı sorgulamayın; yenileme anahtarı değişebilir.
 
-- MiniMed 780G ve Care Partner (takipçi) hesabı desteği beyan ediyor.
-- EU keşif adresi ve Care Partner API akışını kullanıyor.
-- İlk oturum açma tarayıcı + CAPTCHA gerektiriyor; MFA desteklenmiyor.
-- Token yenileme kodu var.
-- Python modülü iOS içinde doğrudan çalıştırılmayacak; önce protokol ve yetkili erişim test edilecek.
+Takipçi hesabında tam bir bağlı hasta bulunmalıdır. Saat dilimi içermeyen ölçümler için pompa gerçekten İstanbul saatindeyse uygulamadaki İstanbul seçeneğini açın. Ölçüm tekrarlanırsa ölçüm zamanı ilerletilmez. WatchConnectivity son görüntü durumunu aktarır. Watch uygulaması ve komplikasyon ölçüm 15 dakikaya ulaştığında eski veri durumunu gösterir. Komplikasyonun veriyi paylaşabilmesi için iki Watch hedefi aynı imzalı App Group’a ihtiyaç duyar.
 
-## Alternatif
-https://github.com/domien-f/carelink-bridge
+Uygulama iPhone ön plandayken açılışta ve yaklaşık beş dakikada bir sorgular. iOS arka plan yenilemesinin en erken zamanı beş dakika sonrasıdır. İşletim sistemi bu işi daha geç çalıştırabilir veya hiç çalıştırmayabilir. WatchConnectivity teslimatı ve WidgetKit görünüm güncellemesi de sistemin zamanlamasına bağlıdır. Demo açıkken iPhone sentetik veriyi etiketler ve canlı sorguyu durdurur.
 
-- EU varsayılanı ve 300 saniye veri alma aralığı.
-- Node.js sürecinin sürekli çalışması ve Nightscout kurulumu gerekiyor; ilk tercihte ek sunucu istemiyoruz.
+## Arka plan ve sunucu tasarımı
 
-## Uygulama planı
-1. Örnek veri ile iPhone ve Watch arayüzünü tamamla.
-2. Gerçek CareLink takipçi hesabıyla kimlik doğrulamayı güvenli test ortamında doğrula.
-3. Mümkünse Swift URLSession + Keychain ile iPhone istemcisini oluştur.
-4. Gerçek veriyi WatchConnectivity ile saate gönder, WidgetKit ile komplikasyonda göster.
-5. Veri zaman damgası 15 dakikayı aşarsa 'ESKİ VERİ' göster.
-6. iOS arka plan yenilemesi ve Watch komplikasyonu için kesin 5 dakika sözü verme.
+iPhone, `BGAppRefreshTask` isteğinde en erken zamanı belirtir. Arka Planda Uygulama Yenile kapalıysa iOS isteği reddedebilir. Açıkken de çalışma zamanını iOS belirler ve görevler arasında 5 dakikalık aralık taahhüt etmez. WatchConnectivity yalnızca iPhone'un elde ettiği son anlık görüntüyü teslim eder ve `sendMessage` yalnız saat erişilebilirse kullanılır. Kadran, Watch uygulamasının ortak App Group'a yazdığı veriyi okur. `reloadTimelines` bir yenileme isteğidir ve WidgetKit kendi bütçesini uygular. [Apple arka plan görevleri](https://developer.apple.com/documentation/uikit/using-background-tasks-to-update-your-app) · [WidgetKit yenileme bütçesi](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)
 
-## Güvenlik
-- CareLink şifresi, token, logindata.json, .env ve gerçek çocuk sağlık verileri GitHub'a konmaz.
-- Bu üçüncü taraf entegrasyon resmî Medtronic API'si değildir, değişebilir.
-- Uygulama yalnızca yardımcı görüntüleme amaçlıdır; klinik alarm/tedavi kararlarında resmî sistem kullanılmalıdır.
+Ücretsiz Personal Team, bu uygulama için APNs imzalama yetkisini sağlamaz. Push için Apple Developer Program (yılda 99 USD veya yerel fiyat), uygun App ID ve profil, Push Notifications yetkisi ve sunucuda APNs sağlayıcı anahtarı gerekir. Ücretsiz kurulumda mevcut iPhone yenilemesi açıkken fırsat buldukça çalışabilir. Ayar kapalıyken en yeni ölçümü iPhone uygulamasını açarak alın ve kadranda ölçüm saatine bakın. Resmî CareLink Connect, desteklenen kurulumlarda takipçi bildirimleri sunar. [iOS yetkileri](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) · [Apple üyelik ücreti](https://developer.apple.com/help/account/membership/program-enrollment/) · [Medtronic CareLink Connect](https://origin.medtronicdiabetes.com/res/docs/CareLink-Connect-App-Quick-Reference-Guide.pdf)
+
+Ücretli pilot için tek sürekli çalışan süreç, Medtronic'in izin verdiği erişim yoluyla yaklaşık 300 saniyede bir sorgu yapar. Bir zaman aşımı veya 429 durumunda geri çekilir ve varsa Retry-After'a uyar. Aynı anda tek sorgu ve tek yenileme çalışır. Sadece doğrulanmış ve daha yeni ölçüm son değer olarak şifreli saklanır. Kaynak ölçüm zamanı korunur. Kimlik doğrulamalı HTTPS üzerinden iPhone ve gerekirse Watch son değeri alır. Cihaz yetkileri ayrı ve iptal edilebilir olur. Apple'a sağlık verisi taşımayan, birleştirilebilir bir APNs sinyali gönderilir. iPhone, uyandırıldığında son değeri alır ve WatchConnectivity'ye aktarır. Kadran bütçesine tabi kalır. Apple sessiz push için saatte iki veya üçten fazlasını denememeyi önerir. Sinyaller birleştirilerek bu sınıra göre planlanır. Görünür bildirimler kullanıcı tarafından seçilen anlamlı olaylara ayrılır. [Apple sessiz push sınırları](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app)
+
+Canlı kurulumdan önce desteklenen sunucu erişimi veya Medtronic izni doğrulanmalı. Mevcut takipçi uç noktası için yayımlanmış bir sözleşme, otomatik sunucu sorgusuna izin ve çoklu oturum davranışı doğrulanmış değil. Ayrı yetkili takipçi hesabı açılamıyorsa aynı oturumun tek sahibi olur. Sunucu modunda iPhone doğrudan CareLink sorgusu yapmaz, Mac aktarım aracı kapatılır ve resmî uygulama ile eşzamanlı girişin etkisi ayrıca doğrulanır. Dönen yenileme anahtarı başka bir sorgudan önce tek işlemde kalıcı olarak yazılır. Yetki iptalinde sorgu durdurulur ve yeniden yetkilendirme istenir.
+
+Küçük bir sürekli çalışan VPS yeterli bir pilot başlangıcıdır. Örnek olarak Hetzner Almanya CX23 yayımlanan tablosunda 3,99 €/ay KDV hariçtir. IP, yedek ve yönetim maliyeti ayrıca doğrulanır. Sağlık verisinin işlendiği bölge ve alt işleyenler, yedekler ve servis erişimi dahil belirlenir. Uygulanıyorsa KVKK 6 ve 9 ile GDPR 9 ve Bölüm V kapsamındaki işleme ve aktarım dayanağı doğrulanır. EU bölgesi seçimi tek başına Türkiye'den aktarım koşullarını karşılamaz. Tercih edilen barındırma bölgesi belirlenene kadar gerçek veri taşınmaz. CareLink oturumu ve APNs anahtarı ayrı bir secret store'da tutulur, ölçüm geçmişi biriktirilmez, ölçüm ve tokenlar loglara ve yedeklere girmez. [Hetzner fiyat tablosu](https://docs.hetzner.com/general/infrastructure-and-availability/price-adjustment/) · [KVKK yurt dışına aktarım](https://www.kvkk.gov.tr/Icerik/2053/Yurtdisina-Aktarim) · [GDPR](https://eur-lex.europa.eu/eli/reg/2016/679/)
+
+Fiziksel cihazda Xcode hata ayıklayıcısı bağlı olmadan, arka plan ayarı açık ve kapalı ayrı ayrı test edilir. `com.enginkulakli.carelinkwatch` alt sistemindeki `BackgroundRefresh` ve `WatchSync` olayları planlama, CareLink sorgusu, Watch kuyruğu ve App Group yazımını ayırır. Ölçüm veya token kaydetmezler. Kadrandaki yenileme ayrıca cihaz ekranında doğrulanır.
+
+## Sensör ölçümünün birimi
+
+EU CarePartner v13 `display/message` akışında ham sensör glikozu mg/dL olarak işlenir. [Aynı uç noktadan alınan EU saha kaydında](https://github.com/lumose-health/GlycemicGPT/issues/708) hesap birimi `MMOL_L` iken ham `sg` değerlerinin mg/dL olarak geldiği görülmüştür. [Nocturne düzeltmesi](https://github.com/nightscout/nocturne/pull/618) de `bgUnits` alanını hesap görüntüleme tercihi olarak tanımlar. Bu gözlemler Medtronic’in yayımlanmış bir API sözleşmesi yerine, belirli akışa ilişkin saha kanıtıdır.
+
+iPhone, bu kuralı yalnızca yönlendirmesiz EU v13 yanıtına uygular. `lastSG.sg` tam sayı olmalı ve mevcut 40–400 aralığına uymalıdır. Zaman doğrulaması da zorunludur. Başka bir uç noktanın birimini doğrulamak için o uç noktaya ait kanıt gerekir. Eski Mac tanılama aracı `bgUnits` / `bgunits` değerini aradığından, geçerli bir ham ölçüm için de “birim doğrulanmadı” yazabilir.
+
+## Cihaz doğrulaması
+
+1. `xcodegen generate` ile projeyi üretin. Xcode’da uygun imzalama ekibini seçip iPhone’a ve eşlenmiş Watch’a yükleyin. Komplikasyon için iki Watch hedefine aynı App Group’u ekleyin. Personal Team bu yetkiyi sağlayamıyorsa Watch uygulaması kendi yerel önbelleğini kullanabilir, komplikasyona veri aktarımı doğrulanamaz.
+2. Mac test istemcisinin oluşturduğu EU takipçi oturumunu iPhone’da **Mac oturum dosyasını aktar** ile açın. Saati ve birimi resmî CareLink uygulamasıyla karşılaştırın.
+3. iPhone, Watch ve kadranda aynı ölçüm zamanını doğrulayın. Yaklaşık beş dakika sonra yeni bir ölçüm geldiğinde üç ekranı yeniden karşılaştırın.
+4. Canlı akışı kesip 15 dakikadan sonra eski veri göstergesini kontrol edin. Demo modunda üç yüzeyde de demo etiketini ve bağlantıyı kestikten sonra Watch’taki verinin temizlenmesini doğrulayın.
+
+Görüntüleme amaçlı bu prototip üçüncü taraf CareLink uç noktalarını kullanır. Tedavi kararları için resmî uygulama ve pompa verilerini kullanın.
+
+## iPhone widget'ları
+
+iPhone şeması ana ekranın küçük ve orta boy widget'larını, kilit ekranının satır, yuvarlak ve dikdörtgen widget'larını ve eşlenmiş Watch uygulamasını aynı derlemede paketler. Widget, iPhone uygulamasının paylaştığı son ölçümün değerini, yönünü, ölçüm saatini ve demo durumunu okur. Ölçüm saatinden 15 dakika sonrasına **ESKİ VERİ** geçişi planlanır. iOS hem arka plan sorgusunu hem WidgetKit yenilemesini kendi zamanlar. Beş dakikada bir güncelleme veya uyarının tam 15. dakikada ekrana gelmesi garanti edilmez.
+
+### Cihaza kurulum
+
+1. `xcodegen generate` ile projeyi üretin. Xcode’da `CareLinkWatchPhone`, `CareLinkPhoneWidget`, `CareLinkWatchApp` ve `CareLinkWatchWidget` hedeflerine aynı imzalama takımını seçin.
+2. App Groups destekli bir takımla `group.com.enginkulakli.carelinkwatch` grubunu dört hedefin App ID’sine tanımlayın. iPhone uygulaması ve iPhone widget’ı için Xcode Build Settings içindeki **Code Signing Entitlements** alanına `PhoneWidget/AppGroup.entitlements` yazın. Watch hedefleri proje tanımında kendi entitlement dosyalarını kullanır. iPhone yetkisi yerel bir imzalama ayarı olduğu için proje yeniden üretilirse tekrar ayarlayın.
+3. Ücretsiz **Personal Team** kullanırken iPhone hedeflerinin varsayılan boş **Code Signing Entitlements** ayarını koruyun. Watch hedeflerinde Xcode App Groups nedeniyle imzalamayı reddederse iki Watch hedefinin **Code Signing Entitlements** ayarını yerel projede boşaltın. Bu kurulumda iPhone widget'ı **Paylaşım yok** gösterir. Watch uygulaması son ölçümü kendi ekranında gösterebilir. Kadran komplikasyonuna veri aktarımı için Watch hedeflerinin ortak gruba erişmesi gerekir.
+4. Xcode’da `CareLinkWatchPhone` şemasını fiziksel iPhone’u seçerek çalıştırın. Gerekirse iPhone’daki Watch uygulamasından CareLink Watch’u eşlenmiş saate yükleyin. iPhone’da CareLink Watch’u açın ve **Yenile**’ye dokunun. Oturum yoksa mevcut oturum dosyasını uygulama içinden aktarın.
+5. App Groups ile imzaladıysanız iPhone kilit ekranını özelleştirerek saat üstünde satır widget’ını veya saat altında yuvarlak/dikdörtgen widget’ı ekleyin. Ana ekrana uzun basıp widget galerisinden **CareLink Glikoz**’u seçin. Watch kadranından da **CareLink Glikoz** komplikasyonunu ekleyebilirsiniz.
+
+Widget uzantısı CareLink’e bağlanmaz. Paylaşılan ölçüm dosyası cihazda saklanır, yedeklemeye dahil edilmez ve gerçek ölçüm WidgetKit’in hassas içerik ayarlarına tabidir. [Apple imzalama yetkileri](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) · [WidgetKit güncelleme zamanlaması](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)

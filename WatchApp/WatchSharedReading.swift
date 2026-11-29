@@ -1,23 +1,49 @@
 import Foundation
+import OSLog
 import WidgetKit
 
-/// Shared by watch app and its WidgetKit extension.
-/// Requires a matching App Group entitlement on both targets.
 enum WatchSharedReading {
     static let suite = "group.com.enginkulakli.carelinkwatch"
-    static let key = "lastGlucosePayload"
+    private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "WatchSync")
+    private static let key = "lastGlucosePayload"
 
-    static func load() -> GlucosePayload? {
-        guard let data = UserDefaults(suiteName: suite)?.data(forKey: key) else { return nil }
-        return try? JSONDecoder().decode(GlucosePayload.self, from: data)
+    private static var sharedDefaults: UserDefaults? {
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suite) != nil else {
+            return nil
+        }
+        return UserDefaults(suiteName: suite)
     }
 
-    static func save(_ payload: GlucosePayload) {
-        guard payload.version == 1,
-              (40...400).contains(payload.reading.valueMgDl),
-              payload.reading.measuredAt <= Date().addingTimeInterval(60),
-              let data = try? JSONEncoder().encode(payload) else { return }
-        UserDefaults(suiteName: suite)?.set(data, forKey: key)
-        WidgetCenter.shared.reloadTimelines(ofKind: "GlucoseComplication")
+    private static let snapshotKey = "glucoseSnapshot"
+
+    static func load(forWatchApp: Bool = false) -> GlucosePayload? {
+        latest(forWatchApp: forWatchApp)?.payload
+    }
+
+    static func latest(forWatchApp: Bool) -> GlucoseSnapshot? {
+        let defaults = sharedDefaults ?? (forWatchApp ? .standard : nil)
+        if let data = defaults?.data(forKey: snapshotKey),
+           let snapshot = try? JSONDecoder().decode(GlucoseSnapshot.self, from: data),
+           snapshot.isValid() { return snapshot }
+        guard let data = defaults?.data(forKey: key),
+              let payload = try? JSONDecoder().decode(GlucosePayload.self, from: data),
+              payload.isValid() else { return nil }
+        return GlucoseSnapshot(sentAt: payload.receivedAt, payload: payload)
+    }
+
+    static func save(_ snapshot: GlucoseSnapshot) {
+        guard let data = try? JSONEncoder().encode(snapshot) else { return }
+        let shared = sharedDefaults
+        let defaults = shared ?? .standard
+        defaults.set(data, forKey: snapshotKey)
+        defaults.removeObject(forKey: key)
+        if shared != nil {
+            UserDefaults.standard.removeObject(forKey: key)
+            UserDefaults.standard.removeObject(forKey: snapshotKey)
+            WidgetCenter.shared.reloadTimelines(ofKind: "GlucoseComplication")
+            log.info("Watch snapshot saved; complication reload requested")
+        } else {
+            log.info("Watch snapshot saved locally; complication App Group unavailable")
+        }
     }
 }

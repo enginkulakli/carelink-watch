@@ -9,15 +9,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select Xcode
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
+      - name: Check synthetic CareLink data
+        run: |
+          xcrun swiftc Shared/GlucoseReading.swift Shared/GlucosePayload.swift PhoneWidget/PhoneWidgetState.swift iPhone/CareLinkClient.swift iPhone/CareLinkReadingDecoder.swift Tests/CareLinkChecks.swift -o "$RUNNER_TEMP/carelink-checks"
+          "$RUNNER_TEMP/carelink-checks"
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Build iPhone app only
+      - name: Build iPhone app and embedded Watch app
         shell: bash
         run: |
           set -o pipefail
-          xcodebuild -project CareLinkWatch.xcodeproj -target CareLinkWatchPhone -configuration Debug -sdk iphonesimulator CODE_SIGNING_ALLOWED=NO build > phone-build.log 2>&1 || {
+          xcodebuild -project CareLinkWatch.xcodeproj -scheme CareLinkWatchPhone -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build > phone-build.log 2>&1 || {
             grep -n -A 12 -B 3 -m 12 -E 'error:|note:.*protocol|BUILD FAILED' phone-build.log || tail -100 phone-build.log
             exit 1
           }
