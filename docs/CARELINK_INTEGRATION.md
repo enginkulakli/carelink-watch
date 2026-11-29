@@ -34,3 +34,17 @@ iPhone, bu kuralı yalnızca yönlendirmesiz EU v13 yanıtına uygular. `lastSG.
 4. Canlı akışı kesip 15 dakikadan sonra eski veri göstergesini kontrol edin. Demo modunda üç yüzeyde de demo etiketini ve bağlantıyı kestikten sonra Watch’taki verinin temizlenmesini doğrulayın.
 
 Görüntüleme amaçlı bu prototip üçüncü taraf CareLink uç noktalarını kullanır. Tedavi kararları için resmî uygulama ve pompa verilerini kullanın.
+
+## iPhone widget'ları
+
+iPhone şeması ana ekranın küçük ve orta boy widget'larını, kilit ekranının satır, yuvarlak ve dikdörtgen widget'larını ve eşlenmiş Watch uygulamasını aynı derlemede paketler. Widget, iPhone uygulamasının paylaştığı son ölçümün değerini, yönünü, ölçüm saatini ve demo durumunu okur. Ölçüm saatinden 15 dakika sonrasına **ESKİ VERİ** geçişi planlanır. iOS hem arka plan sorgusunu hem WidgetKit yenilemesini kendi zamanlar. Beş dakikada bir güncelleme veya uyarının tam 15. dakikada ekrana gelmesi garanti edilmez.
+
+### Cihaza kurulum
+
+1. `xcodegen generate` ile projeyi üretin. Xcode’da `CareLinkWatchPhone`, `CareLinkPhoneWidget`, `CareLinkWatchApp` ve `CareLinkWatchWidget` hedeflerine aynı imzalama takımını seçin.
+2. App Groups destekli bir takımla `group.com.enginkulakli.carelinkwatch` grubunu dört hedefin App ID’sine tanımlayın. iPhone uygulaması ve iPhone widget’ı için Xcode Build Settings içindeki **Code Signing Entitlements** alanına `PhoneWidget/AppGroup.entitlements` yazın. Watch hedefleri proje tanımında kendi entitlement dosyalarını kullanır. iPhone yetkisi yerel bir imzalama ayarı olduğu için proje yeniden üretilirse tekrar ayarlayın.
+3. Ücretsiz **Personal Team** kullanırken iPhone hedeflerinin varsayılan boş **Code Signing Entitlements** ayarını koruyun. Watch hedeflerinde Xcode App Groups nedeniyle imzalamayı reddederse iki Watch hedefinin **Code Signing Entitlements** ayarını yerel projede boşaltın. Bu kurulumda iPhone widget'ı **Paylaşım yok** gösterir. Watch uygulaması son ölçümü kendi ekranında gösterebilir. Kadran komplikasyonuna veri aktarımı için Watch hedeflerinin ortak gruba erişmesi gerekir.
+4. Xcode’da `CareLinkWatchPhone` şemasını fiziksel iPhone’u seçerek çalıştırın. Gerekirse iPhone’daki Watch uygulamasından CareLink Watch’u eşlenmiş saate yükleyin. iPhone’da CareLink Watch’u açın ve **Yenile**’ye dokunun. Oturum yoksa mevcut oturum dosyasını uygulama içinden aktarın.
+5. App Groups ile imzaladıysanız iPhone kilit ekranını özelleştirerek saat üstünde satır widget’ını veya saat altında yuvarlak/dikdörtgen widget’ı ekleyin. Ana ekrana uzun basıp widget galerisinden **CareLink Glikoz**’u seçin. Watch kadranından da **CareLink Glikoz** komplikasyonunu ekleyebilirsiniz.
+
+Widget uzantısı CareLink’e bağlanmaz. Paylaşılan ölçüm dosyası cihazda saklanır, yedeklemeye dahil edilmez ve gerçek ölçüm WidgetKit’in hassas içerik ayarlarına tabidir. [Apple imzalama yetkileri](https://developer.apple.com/help/account/reference/supported-capabilities-ios/) · [WidgetKit güncelleme zamanlaması](https://developer.apple.com/documentation/widgetkit/keeping-a-widget-up-to-date/)

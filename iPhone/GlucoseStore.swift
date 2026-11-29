@@ -3,6 +3,7 @@ import Combine
 import Foundation
 import OSLog
 import UIKit
+import WidgetKit
 
 @MainActor
 final class GlucoseStore: ObservableObject {
@@ -41,7 +42,14 @@ final class GlucoseStore: ObservableObject {
 
     private init() {
         do { hasSession = try careLink.hasSession() }
-        catch { message = "Güvenli oturum deposu okunamadı." }
+        catch {
+            message = "Güvenli oturum deposu okunamadı."
+            updateWidget(.fetchError)
+            return
+        }
+        if !hasSession || PhoneWidgetStorage.load().payload?.isDemo == true {
+            updateWidget(.noData)
+        }
     }
 
     func importSession(_ url: URL) {
@@ -71,9 +79,21 @@ final class GlucoseStore: ObservableObject {
         }
     }
 
+    private func updateWidget(_ state: PhoneWidgetState) {
+        // The widget can have a newer measurement than memory after a cold launch.
+        if let incoming = state.payload, let stored = PhoneWidgetStorage.load().payload,
+           incoming.isDemo == stored.isDemo, incoming.reading.measuredAt < stored.reading.measuredAt {
+            return
+        }
+        if PhoneWidgetStorage.save(state) {
+            WidgetCenter.shared.reloadTimelines(ofKind: PhoneWidgetStorage.kind)
+        }
+    }
+
     private func publish(_ updated: GlucosePayload?) {
         payload = updated
         WatchReadingSender.shared.send(updated)
+        updateWidget(updated.map(PhoneWidgetState.reading) ?? .noData)
     }
 
     private func showDemo() {
@@ -99,8 +119,9 @@ final class GlucoseStore: ObservableObject {
             if updated.supersedes(payload) {
                 publish(updated)
                 if !allowDemo { Self.log.info("Background refresh published a new snapshot") }
-            } else if !allowDemo {
-                Self.log.info("Background refresh received no newer snapshot")
+            } else if let payload {
+                updateWidget(.reading(payload))
+                if !allowDemo { Self.log.info("Background refresh received no newer snapshot") }
             }
             message = nil
         } catch {
@@ -113,6 +134,7 @@ final class GlucoseStore: ObservableObject {
                 break
             }
             if !allowDemo { Self.log.info("Background CareLink fetch failed") }
+            updateWidget(.fetchError)
             message = failure.message
         }
     }

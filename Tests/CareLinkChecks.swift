@@ -63,6 +63,18 @@ enum CareLinkChecks {
         let decoded = try JSONDecoder().decode(GlucoseSnapshot.self, from: JSONEncoder().encode(snapshot))
         precondition(decoded == snapshot && decoded.isValid(at: now))
         precondition(!decoded.isValid(at: now.addingTimeInterval(-61)))
+        let demo = GlucosePayload(reading: DemoGlucose.reading(mode: .fixed, at: now), receivedAt: now)
+        let widgetStates: [PhoneWidgetState] = [
+            .noData, .sharingUnavailable, .fetchError, .reading(payload), .reading(demo)
+        ]
+        for state in widgetStates {
+            let data = try JSONEncoder().encode(state)
+            let restored = try JSONDecoder().decode(PhoneWidgetState.self, from: data)
+            precondition(restored == state)
+        }
+        precondition(PhoneWidgetState.fetchError.payload == nil)
+        precondition(PhoneWidgetState.reading(demo).payload?.isDemo == true)
+        precondition(payload.timelineDates(from: direct.staleAt) == [direct.staleAt])
         print("CareLink synthetic checks passed")
     }
 }

@@ -11,7 +11,7 @@ jobs:
         run: sudo xcode-select -s /Applications/Xcode_16.4.app/Contents/Developer
       - name: Check synthetic CareLink data
         run: |
-          xcrun swiftc Shared/GlucoseReading.swift Shared/GlucosePayload.swift iPhone/CareLinkClient.swift iPhone/CareLinkReadingDecoder.swift Tests/CareLinkChecks.swift -o "$RUNNER_TEMP/carelink-checks"
+          xcrun swiftc Shared/GlucoseReading.swift Shared/GlucosePayload.swift PhoneWidget/PhoneWidgetState.swift iPhone/CareLinkClient.swift iPhone/CareLinkReadingDecoder.swift Tests/CareLinkChecks.swift -o "$RUNNER_TEMP/carelink-checks"
           "$RUNNER_TEMP/carelink-checks"
       - name: Install XcodeGen
         run: brew install xcodegen
