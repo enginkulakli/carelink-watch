@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct GlucoseHomeView: View {
     @StateObject private var store = GlucoseStore.shared
+    @ObservedObject private var sender = WatchReadingSender.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -66,6 +67,10 @@ struct GlucoseHomeView: View {
                         Text("CareLink oturumu bağlı değil.").font(.footnote).foregroundStyle(.secondary)
                     }
 
+                    NavigationLink("Tanılama") {
+                        RefreshDiagnosticsView(store: store, sender: sender)
+                    }
+
                     Text("Yalnızca görüntüleme prototipi. Tedavi kararlarında resmî CareLink ve pompa verilerini kullanın.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -91,12 +96,27 @@ struct GlucoseHomeView: View {
     }
 }
 
+private struct RefreshDiagnosticsView: View {
+    @ObservedObject var store: GlucoseStore
+    @ObservedObject var sender: WatchReadingSender
+
+    var body: some View {
+        List {
+            ForEach(["Görev kaydı", "Planlama", "Arka plan görevi", "CareLink sorgusu",
+                     "Arka plan sonucu", "Son başarılı CareLink sorgusu"], id: \.self) { label in
+                LabeledContent(label, value: store.diagnostics[label] ?? "Kayıt yok")
+            }
+            LabeledContent("Son Watch kuyruğu", value: sender.lastQueued)
+        }
+        .navigationTitle("Tanılama")
+    }
+}
+
 @main
 struct CareLinkWatchPhoneApp: App {
+    @UIApplicationDelegateAdaptor(RefreshAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup { GlucoseHomeView().onAppear { WatchReadingSender.shared.start() } }
-            .backgroundTask(.appRefresh(GlucoseStore.refreshID)) {
-                await GlucoseStore.shared.refreshInBackground()
-            }
     }
 }

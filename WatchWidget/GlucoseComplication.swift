@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -7,6 +8,8 @@ struct GlucoseEntry: TimelineEntry {
 }
 
 struct GlucoseProvider: TimelineProvider {
+    private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "Complication")
+
     func placeholder(in context: Context) -> GlucoseEntry {
         GlucoseEntry(date: .now, payload: nil)
     }
@@ -18,6 +21,8 @@ struct GlucoseProvider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
         let now = Date()
         let payload = WatchSharedReading.load()
+        let measurement = payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
+        Self.log.notice("Timeline requested; measurement read: \(measurement, privacy: .public)")
         let entries = (payload?.timelineDates(from: now) ?? [now]).map {
             GlucoseEntry(date: $0, payload: payload)
         }

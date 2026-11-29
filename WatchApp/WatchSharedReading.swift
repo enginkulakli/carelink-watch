@@ -37,13 +37,15 @@ enum WatchSharedReading {
         let defaults = shared ?? .standard
         defaults.set(data, forKey: snapshotKey)
         defaults.removeObject(forKey: key)
+        let measurement = snapshot.payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
+        log.notice("Watch snapshot accepted; measurement: \(measurement, privacy: .public)")
         if shared != nil {
             UserDefaults.standard.removeObject(forKey: key)
             UserDefaults.standard.removeObject(forKey: snapshotKey)
             WidgetCenter.shared.reloadTimelines(ofKind: "GlucoseComplication")
-            log.info("Watch snapshot saved; complication reload requested")
+            log.notice("Watch snapshot saved; complication reload requested")
         } else {
-            log.info("Watch snapshot saved locally; complication App Group unavailable")
+            log.notice("Watch snapshot saved locally; complication App Group unavailable")
         }
     }
 }
