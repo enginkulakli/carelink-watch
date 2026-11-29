@@ -47,9 +47,11 @@ final class GlucoseStore: ObservableObject {
             updateWidget(.fetchError)
             return
         }
+        #if !CALENDAR_POC
         if !hasSession || PhoneWidgetStorage.load().payload?.isDemo == true {
             updateWidget(.noData)
         }
+        #endif
     }
 
     func importSession(_ url: URL) {
@@ -80,6 +82,7 @@ final class GlucoseStore: ObservableObject {
     }
 
     private func updateWidget(_ state: PhoneWidgetState) {
+        #if !CALENDAR_POC
         // The widget can have a newer measurement than memory after a cold launch.
         if let incoming = state.payload, let stored = PhoneWidgetStorage.load().payload,
            incoming.isDemo == stored.isDemo, incoming.reading.measuredAt < stored.reading.measuredAt {
@@ -88,11 +91,14 @@ final class GlucoseStore: ObservableObject {
         if PhoneWidgetStorage.save(state) {
             WidgetCenter.shared.reloadTimelines(ofKind: PhoneWidgetStorage.kind)
         }
+        #endif
     }
 
     private func publish(_ updated: GlucosePayload?) {
         payload = updated
+        #if !CALENDAR_POC
         WatchReadingSender.shared.send(updated)
+        #endif
         updateWidget(updated.map(PhoneWidgetState.reading) ?? .noData)
     }
 
@@ -156,6 +162,7 @@ final class GlucoseStore: ObservableObject {
     }
 
     func scheduleBackground() {
+        #if !CALENDAR_POC
         guard hasSession else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
         request.earliestBeginDate = .now.addingTimeInterval(Self.interval)
@@ -167,5 +174,6 @@ final class GlucoseStore: ObservableObject {
             let code = (error as NSError).code
             Self.log.error("Refresh request rejected; scheduler code: \(code, privacy: .public), background refresh status: \(status, privacy: .public)")
         }
+        #endif
     }
 }
