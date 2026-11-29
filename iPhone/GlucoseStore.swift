@@ -1,6 +1,7 @@
 import BackgroundTasks
 import Combine
 import Foundation
+import os
 import OSLog
 import UIKit
 import WidgetKit
@@ -14,8 +15,8 @@ final class GlucoseStore: ObservableObject {
 
     @Published private(set) var diagnostics = UserDefaults.standard.dictionary(forKey: "refreshDiagnostics") as? [String: String] ?? [:]
 
-    private func record(_ label: String, _ detail: String) {
-        diagnostics[label] = "\(Date.now.formatted(date: .abbreviated, time: .standard)) · \(detail)"
+    private func record(_ label: String, _ detail: String, at date: Date = .now) {
+        diagnostics[label] = "\(date.formatted(date: .abbreviated, time: .standard)) · \(detail)"
         UserDefaults.standard.set(diagnostics, forKey: "refreshDiagnostics")
         Self.log.notice("\(label, privacy: .public): \(detail, privacy: .public)")
     }
@@ -49,6 +50,45 @@ final class GlucoseStore: ObservableObject {
     private var step: UInt = 0
     private var sessionReadFailed = false
     private var isCheckingSchedule = false
+    private var activeBackgroundRuns: [String] = []
+    private var lastActivationUptime: TimeInterval?
+
+    private var appState: String {
+        switch UIApplication.shared.applicationState {
+        case .active: return "etkin"
+        case .inactive: return "etkin değil"
+        case .background: return "arka planda"
+        @unknown default: return "bilinmiyor"
+        }
+    }
+
+    func recordScenePhase(_ phase: String, isActive: Bool) {
+        let runs = activeBackgroundRuns.isEmpty ? "yok" : activeBackgroundRuns.joined(separator: ", ")
+        record("Son sahne durumu", "\(phase) · etkin BG görevi: \(runs)")
+        if isActive {
+            lastActivationUptime = ProcessInfo.processInfo.systemUptime
+            record("Son ön plana geliş", "Etkin · etkin BG görevi: \(runs)")
+        }
+    }
+
+    func beginBackgroundRun(_ id: String) {
+        activeBackgroundRuns.append(id)
+        record("Arka plan görevi", "\(id) · iOS teslim etti · \(appState)")
+    }
+
+    func completeBackgroundRun(_ id: String, success: Bool, elapsed: TimeInterval) {
+        activeBackgroundRuns.removeAll { $0 == id }
+        record("iOS'a bildirilen sonuç", "\(id) · \(success ? "başarılı" : "başarısız") · \(Self.milliseconds(elapsed)) ms")
+    }
+
+    func recordExpiration(_ id: String, at date: Date, uptime: TimeInterval, started: TimeInterval) {
+        let activation = lastActivationUptime.map { "\(Self.milliseconds(uptime - $0)) ms" } ?? "kayıt yok"
+        record("Son iOS süre sonu", "\(id) · \(Self.milliseconds(uptime - started)) ms · süre sonu − ön plan: \(activation) · işlenirken \(appState)", at: date)
+    }
+
+    private static func milliseconds(_ interval: TimeInterval) -> Int {
+        Int((interval * 1_000).rounded())
+    }
 
     private init() {
         do { hasSession = try careLink.hasSession() }
@@ -115,38 +155,45 @@ final class GlucoseStore: ObservableObject {
     }
 
     func refresh() async {
-        _ = await performRefresh(inBackground: false)
+        _ = await performRefresh(backgroundID: nil)
     }
 
-    private func performRefresh(inBackground: Bool) async -> Bool {
+    private func performRefresh(backgroundID: String?) async -> Bool {
+        func recordBackground(_ label: String, _ detail: String) {
+            guard let backgroundID else { return }
+            record(label, "\(backgroundID) · \(detail)")
+        }
+
         guard !Task.isCancelled else { return false }
         guard !isRefreshing else {
-            if inBackground { record("Arka plan sonucu", "Başka bir yenileme sürüyor") }
+            if backgroundID != nil {
+                recordBackground("Arka plan sonucu", "Başka bir yenileme sürüyor")
+            } else if !activeBackgroundRuns.isEmpty {
+                record("Ön plan sorgusu", "Yenileme zaten sürüyor · BG: \(activeBackgroundRuns.joined(separator: ", "))")
+            }
             return false
         }
         if isDemo {
-            if inBackground { record("Arka plan sonucu", "Demo açık") }
+            if backgroundID != nil { recordBackground("Arka plan sonucu", "Demo açık") }
             else { showDemo() }
             return false
         }
         guard hasSession else {
-            if inBackground {
-                record("Arka plan sonucu", sessionReadFailed ? "Oturum deposu okunamadı" : "Oturum yok")
-            }
+            recordBackground("Arka plan sonucu", sessionReadFailed ? "Oturum deposu okunamadı" : "Oturum yok")
             return false
         }
         isRefreshing = true
         defer { isRefreshing = false }
         do {
             let zone = useIstanbulPumpTime ? TimeZone(identifier: "Europe/Istanbul") : nil
-            if inBackground { record("CareLink sorgusu", "Başladı") }
+            recordBackground("CareLink sorgusu", "Başladı")
             let reading = try await careLink.fetch(pumpTimeZone: zone)
             try Task.checkCancellation()
             let updated = GlucosePayload(reading: reading, isDemo: false)
             let isNew = updated.supersedes(payload)
-            if inBackground {
+            if backgroundID != nil {
                 record("Son başarılı CareLink sorgusu", reading.measuredAt.formatted(date: .abbreviated, time: .standard))
-                record("Arka plan sonucu", isNew ? "Ölçüm aktarım için hazır" : "Daha yeni ölçüm yok")
+                recordBackground("Arka plan sonucu", isNew ? "Ölçüm aktarım için hazır" : "Daha yeni ölçüm yok")
             }
             if isNew {
                 publish(updated)
@@ -164,7 +211,7 @@ final class GlucoseStore: ObservableObject {
             case .unavailable, .expired:
                 break
             }
-            if inBackground { record("Arka plan sonucu", failure.message) }
+            recordBackground("Arka plan sonucu", failure.message)
             updateWidget(.fetchError)
             message = failure.message
             return false
@@ -180,18 +227,13 @@ final class GlucoseStore: ObservableObject {
         }
     }
 
-    func refreshInBackground() async -> Bool {
-        record("Arka plan görevi", "Başladı")
+    func refreshInBackground(_ id: String) async -> Bool {
         if hasSession, !isDemo { submitBackgroundRequest() }
-        return await performRefresh(inBackground: true)
+        return await performRefresh(backgroundID: id)
     }
 
     func recordRegistration(_ registered: Bool) {
         record("Görev kaydı", registered ? "Kabul edildi" : "Reddedildi")
-    }
-
-    func recordExpiration() {
-        record("Arka plan sonucu", "iOS görev süresini sonlandırdı")
     }
 
     private func scheduleBackground() async {
@@ -238,22 +280,36 @@ final class RefreshAppDelegate: NSObject, UIApplicationDelegate {
     }
 
     private func handle(_ task: BGAppRefreshTask) {
-        var completed = false
+        let id = String(UUID().uuidString.prefix(8))
+        let started = ProcessInfo.processInfo.systemUptime
+        let completed = OSAllocatedUnfairLock(initialState: false)
+        let store = GlucoseStore.shared
+        store.beginBackgroundRun(id)
+
+        @Sendable func claimCompletion() -> Bool {
+            completed.withLock { claimed in
+                guard !claimed else { return false }
+                claimed = true
+                return true
+            }
+        }
+
         let work = Task { @MainActor in
-            let success = await GlucoseStore.shared.refreshInBackground()
-            guard !completed else { return }
-            completed = true
+            let success = await store.refreshInBackground(id)
+            guard claimCompletion() else { return }
             task.expirationHandler = nil
             task.setTaskCompleted(success: success)
+            store.completeBackgroundRun(id, success: success, elapsed: ProcessInfo.processInfo.systemUptime - started)
         }
         task.expirationHandler = {
+            let uptime = ProcessInfo.processInfo.systemUptime
+            let date = Date.now
+            guard claimCompletion() else { return }
+            work.cancel()
+            task.setTaskCompleted(success: false)
             DispatchQueue.main.async {
-                guard !completed else { return }
-                completed = true
-                work.cancel()
-                GlucoseStore.shared.recordExpiration()
-                task.expirationHandler = nil
-                task.setTaskCompleted(success: false)
+                store.recordExpiration(id, at: date, uptime: uptime, started: started)
+                store.completeBackgroundRun(id, success: false, elapsed: uptime - started)
             }
         }
     }
