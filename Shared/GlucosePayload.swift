@@ -35,6 +35,15 @@ struct GlucoseSnapshot: Codable, Equatable {
     let sentAt: Date
     let payload: GlucosePayload?
 
+    func shouldReplace(_ previous: GlucoseSnapshot?) -> Bool {
+        guard let previous else { return true }
+        guard sentAt > previous.sentAt else { return false }
+        if let payload, let prior = previous.payload, payload.isDemo == prior.isDemo {
+            return payload.reading.measuredAt >= prior.reading.measuredAt
+        }
+        return true
+    }
+
     func isValid(at now: Date = .now) -> Bool {
         sentAt <= now.addingTimeInterval(60) && (payload?.isValid(at: now) ?? true)
     }

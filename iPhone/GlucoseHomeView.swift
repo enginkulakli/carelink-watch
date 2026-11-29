@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct GlucoseHomeView: View {
     @StateObject private var store = GlucoseStore.shared
+    @ObservedObject private var sender = WatchReadingSender.shared
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -66,6 +67,10 @@ struct GlucoseHomeView: View {
                         Text("CareLink oturumu bağlı değil.").font(.footnote).foregroundStyle(.secondary)
                     }
 
+                    NavigationLink("Tanılama") {
+                        RefreshDiagnosticsView(store: store, sender: sender)
+                    }
+
                     Text("Yalnızca görüntüleme prototipi. Tedavi kararlarında resmî CareLink ve pompa verilerini kullanın.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -83,6 +88,14 @@ struct GlucoseHomeView: View {
                     store.message = CareLinkError.invalidSession.message
                 }
             }
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                switch phase {
+                case .active: store.recordScenePhase("Etkin", isActive: true)
+                case .inactive: store.recordScenePhase("Etkin değil", isActive: false)
+                case .background: store.recordScenePhase("Arka planda", isActive: false)
+                @unknown default: store.recordScenePhase("Bilinmiyor", isActive: false)
+                }
+            }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
                 await store.refreshWhileActive()
@@ -91,12 +104,29 @@ struct GlucoseHomeView: View {
     }
 }
 
+private struct RefreshDiagnosticsView: View {
+    @ObservedObject var store: GlucoseStore
+    @ObservedObject var sender: WatchReadingSender
+
+    var body: some View {
+        List {
+            ForEach(["Görev kaydı", "Planlama", "Arka plan görevi", "CareLink sorgusu",
+                     "Arka plan sonucu", "iOS'a bildirilen sonuç", "Son iOS süre sonu",
+                     "Son ön plana geliş", "Son sahne durumu", "Ön plan sorgusu", "Son başarılı CareLink sorgusu"], id: \.self) { label in
+                LabeledContent(label, value: store.diagnostics[label] ?? "Kayıt yok")
+            }
+            LabeledContent("Son süre sonu bildirimi", value: UserDefaults.standard.string(forKey: "lastExpirationCallback") ?? "Kayıt yok")
+            LabeledContent("Son Watch kuyruğu", value: sender.lastQueued)
+        }
+        .navigationTitle("Tanılama")
+    }
+}
+
 @main
 struct CareLinkWatchPhoneApp: App {
+    @UIApplicationDelegateAdaptor(RefreshAppDelegate.self) private var appDelegate
+
     var body: some Scene {
         WindowGroup { GlucoseHomeView().onAppear { WatchReadingSender.shared.start() } }
-            .backgroundTask(.appRefresh(GlucoseStore.refreshID)) {
-                await GlucoseStore.shared.refreshInBackground()
-            }
     }
 }

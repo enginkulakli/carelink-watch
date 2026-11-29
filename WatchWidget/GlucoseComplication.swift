@@ -1,3 +1,4 @@
+import OSLog
 import SwiftUI
 import WidgetKit
 
@@ -7,6 +8,8 @@ struct GlucoseEntry: TimelineEntry {
 }
 
 struct GlucoseProvider: TimelineProvider {
+    private static let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "Complication")
+
     func placeholder(in context: Context) -> GlucoseEntry {
         GlucoseEntry(date: .now, payload: nil)
     }
@@ -17,11 +20,17 @@ struct GlucoseProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
         let now = Date()
-        let payload = WatchSharedReading.load()
+        let snapshot = WatchSharedReading.latest(forWatchApp: false)
+        if !context.isPreview {
+            WatchSharedReading.recordTimelineRequest(at: now, snapshot: snapshot)
+        }
+        let payload = snapshot?.payload
+        let measurement = payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
+        Self.log.notice("Timeline requested; measurement read: \(measurement, privacy: .public)")
         let entries = (payload?.timelineDates(from: now) ?? [now]).map {
             GlucoseEntry(date: $0, payload: payload)
         }
-        completion(Timeline(entries: entries, policy: .never))
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
 }
 
@@ -72,7 +81,7 @@ struct GlucoseComplicationView: View {
 }
 
 struct GlucoseComplication: Widget {
-    let kind = "GlucoseComplication"
+    let kind = WatchSharedReading.complicationKind
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: GlucoseProvider()) { entry in
             GlucoseComplicationView(entry: entry)
