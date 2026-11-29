@@ -129,11 +129,9 @@ final class GlucoseStore: ObservableObject {
                 updateWidget(.reading(payload))
                 if !allowDemo { Self.log.info("Background refresh received no newer snapshot") }
             }
-            #if CALENDAR_POC
-            if reading.measuredAt >= (payload?.reading.measuredAt ?? reading.measuredAt) {
+            if let reading = CalendarTestSnapshot.automaticReading(incoming: reading, current: payload) {
                 CalendarTestStore.shared.write(reading, trigger: allowDemo ? .foreground : .background)
             }
-            #endif
             message = nil
         } catch {
             guard !Task.isCancelled else { return }

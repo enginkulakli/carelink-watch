@@ -18,6 +18,7 @@ struct CalendarTestView: View {
                         ForEach(calendar.choices, id: \.calendarIdentifier) { choice in
                             Button("\(choice.title) · \(choice.source.title)") {
                                 calendar.select(choice)
+                                writeCurrentAutomatically()
                             }
                         }
                         if calendar.selected != nil {
@@ -31,15 +32,20 @@ struct CalendarTestView: View {
                         Text("Yazılabilir “CareLink Test” takvimi bulunamadı.")
                             .font(.footnote)
                     }
-                    #if CALENDAR_POC
                     if calendar.selected != nil {
-                        Text("Yeni CareLink ölçümleri seçili takvime otomatik yazılır. Arka plan yenilemesini iOS zamanlar.")
-                            .font(.footnote)
+                        Toggle("Takvime otomatik yaz", isOn: $calendar.automaticWrites)
+                            .onChange(of: calendar.automaticWrites) { _, enabled in
+                                if enabled { writeCurrentAutomatically() }
+                            }
+                        Picker("Manuel test zamanlaması", selection: $calendar.manualTiming) {
+                            ForEach(CalendarTestSnapshot.Timing.allCases) { option in
+                                Text(option.label).tag(option)
+                            }
+                        }
                     }
-                    #endif
                     Button("Takvime test ölçümü yaz") {
                         guard let reading = liveReading else { return }
-                        calendar.write(reading)
+                        calendar.write(reading, timing: calendar.manualTiming)
                     }
                     .disabled(calendar.selected == nil || liveReading == nil || store.isRefreshing)
                     Button("Test etkinliklerini sil", role: .destructive) { calendar.cleanUp() }
@@ -67,6 +73,11 @@ struct CalendarTestView: View {
         .task(id: scenePhase) {
             if scenePhase == .active { calendar.reload() }
         }
+    }
+
+    private func writeCurrentAutomatically() {
+        guard calendar.automaticWrites, let reading = liveReading else { return }
+        calendar.write(reading, trigger: .foreground)
     }
 
     private var liveReading: GlucoseReading? {
