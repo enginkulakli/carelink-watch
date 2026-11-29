@@ -95,6 +95,8 @@ struct GlucoseHomeView: View {
 
 @main
 struct CareLinkWatchPhoneApp: App {
+    @UIApplicationDelegateAdaptor(RefreshAppDelegate.self) private var refreshDelegate
+
     var body: some Scene {
         WindowGroup {
             #if CALENDAR_POC
@@ -102,9 +104,6 @@ struct CareLinkWatchPhoneApp: App {
             #else
             GlucoseHomeView().onAppear { WatchReadingSender.shared.start() }
             #endif
-        }
-        .backgroundTask(.appRefresh(GlucoseStore.refreshID)) {
-            await GlucoseStore.shared.refreshInBackground()
         }
     }
 }
