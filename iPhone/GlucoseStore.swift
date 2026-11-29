@@ -16,7 +16,7 @@ final class GlucoseStore: ObservableObject {
     @Published private(set) var diagnostics = UserDefaults.standard.dictionary(forKey: "refreshDiagnostics") as? [String: String] ?? [:]
 
     private func record(_ label: String, _ detail: String, at date: Date = .now) {
-        diagnostics[label] = "\(date.formatted(date: .abbreviated, time: .standard)) · \(detail)"
+        diagnostics[label] = "\(date.formatted(.iso8601.time(includingFractionalSeconds: true))) · \(detail)"
         UserDefaults.standard.set(diagnostics, forKey: "refreshDiagnostics")
         Self.log.notice("\(label, privacy: .public): \(detail, privacy: .public)")
     }
@@ -49,6 +49,8 @@ final class GlucoseStore: ObservableObject {
     private let careLink = CareLinkAuthCoordinator()
     private var step: UInt = 0
     private var sessionReadFailed = false
+    private var refreshWaiters = [CheckedContinuation<Bool, Never>]()
+    private var submissionGeneration = 0
     private var isCheckingSchedule = false
     private var activeBackgroundRuns: [String] = []
     private var lastActivationUptime: TimeInterval?
@@ -165,25 +167,44 @@ final class GlucoseStore: ObservableObject {
         }
 
         guard !Task.isCancelled else { return false }
-        guard !isRefreshing else {
-            if backgroundID != nil {
-                recordBackground("Arka plan sonucu", "Başka bir yenileme sürüyor")
-            } else if !activeBackgroundRuns.isEmpty {
-                record("Ön plan sorgusu", "Yenileme zaten sürüyor · BG: \(activeBackgroundRuns.joined(separator: ", "))")
+        if isRefreshing {
+            recordBackground("Arka plan sonucu", "Devam eden sorgu bekleniyor")
+            let succeeded = await withCheckedContinuation { refreshWaiters.append($0) }
+            guard !Task.isCancelled else { return false }
+            if succeeded {
+                recordBackground("Arka plan sonucu", "Devam eden sorgu tamamlandı")
+                return true
             }
-            return false
+            // A foreground request can be cancelled as the scene moves to the background.
+            return await performRefresh(backgroundID: backgroundID)
         }
         if isDemo {
             if backgroundID != nil { recordBackground("Arka plan sonucu", "Demo açık") }
             else { showDemo() }
             return false
         }
+        if sessionReadFailed {
+            do {
+                hasSession = try careLink.hasSession()
+                sessionReadFailed = false
+            } catch {
+                recordBackground("Arka plan sonucu", "Oturum deposu okunamadı")
+                return false
+            }
+        }
         guard hasSession else {
             recordBackground("Arka plan sonucu", sessionReadFailed ? "Oturum deposu okunamadı" : "Oturum yok")
             return false
         }
+        WatchReadingSender.shared.start()
         isRefreshing = true
-        defer { isRefreshing = false }
+        var succeeded = false
+        defer {
+            isRefreshing = false
+            let waiters = refreshWaiters
+            refreshWaiters.removeAll()
+            for waiter in waiters { waiter.resume(returning: succeeded) }
+        }
         do {
             let zone = useIstanbulPumpTime ? TimeZone(identifier: "Europe/Istanbul") : nil
             recordBackground("CareLink sorgusu", "Başladı")
@@ -192,7 +213,7 @@ final class GlucoseStore: ObservableObject {
             let updated = GlucosePayload(reading: reading, isDemo: false)
             let isNew = updated.supersedes(payload)
             if backgroundID != nil {
-                record("Son başarılı CareLink sorgusu", reading.measuredAt.formatted(date: .abbreviated, time: .standard))
+                recordBackground("Son başarılı CareLink sorgusu", reading.measuredAt.formatted(date: .abbreviated, time: .standard))
                 recordBackground("Arka plan sonucu", isNew ? "Ölçüm aktarım için hazır" : "Daha yeni ölçüm yok")
             }
             if isNew {
@@ -201,6 +222,7 @@ final class GlucoseStore: ObservableObject {
                 updateWidget(.reading(payload))
             }
             message = nil
+            succeeded = true
             return true
         } catch {
             guard !Task.isCancelled else { return false }
@@ -227,8 +249,11 @@ final class GlucoseStore: ObservableObject {
         }
     }
 
+    func scheduleNextBackgroundRun() {
+        if (hasSession || sessionReadFailed), !isDemo { submitBackgroundRequest() }
+    }
+
     func refreshInBackground(_ id: String) async -> Bool {
-        if hasSession, !isDemo { submitBackgroundRequest() }
         return await performRefresh(backgroundID: id)
     }
 
@@ -237,11 +262,13 @@ final class GlucoseStore: ObservableObject {
     }
 
     private func scheduleBackground() async {
-        guard hasSession, !isDemo, !isCheckingSchedule else { return }
+        guard (hasSession || sessionReadFailed), !isDemo, !isCheckingSchedule else { return }
         isCheckingSchedule = true
+        let generation = submissionGeneration
         let pending = await BGTaskScheduler.shared.pendingTaskRequests()
         isCheckingSchedule = false
-        guard hasSession, !isDemo else { return }
+        guard (hasSession || sessionReadFailed), !isDemo else { return }
+        guard generation == submissionGeneration else { return }
         if pending.contains(where: { $0.identifier == Self.refreshID }) {
             record("Planlama", "Mevcut istek bekliyor")
             return
@@ -255,6 +282,7 @@ final class GlucoseStore: ObservableObject {
         let status = UIApplication.shared.backgroundRefreshStatus.rawValue
         do {
             try BGTaskScheduler.shared.submit(request)
+            submissionGeneration += 1
             record("Planlama", "Kabul edildi · iOS durumu \(status)")
         } catch {
             let code = (error as NSError).code
@@ -275,6 +303,7 @@ final class RefreshAppDelegate: NSObject, UIApplicationDelegate {
                 self.handle(refresh)
             }
         }
+        WatchReadingSender.shared.start()
         GlucoseStore.shared.recordRegistration(registered)
         return true
     }
@@ -285,6 +314,7 @@ final class RefreshAppDelegate: NSObject, UIApplicationDelegate {
         let completed = OSAllocatedUnfairLock(initialState: false)
         let store = GlucoseStore.shared
         store.beginBackgroundRun(id)
+        store.scheduleNextBackgroundRun()
 
         @Sendable func claimCompletion() -> Bool {
             completed.withLock { claimed in
@@ -298,14 +328,16 @@ final class RefreshAppDelegate: NSObject, UIApplicationDelegate {
             let success = await store.refreshInBackground(id)
             guard claimCompletion() else { return }
             task.expirationHandler = nil
-            task.setTaskCompleted(success: success)
             store.completeBackgroundRun(id, success: success, elapsed: ProcessInfo.processInfo.systemUptime - started)
+            task.setTaskCompleted(success: success)
         }
         task.expirationHandler = {
             let uptime = ProcessInfo.processInfo.systemUptime
             let date = Date.now
             guard claimCompletion() else { return }
             work.cancel()
+            let elapsedMS = Int(((uptime - started) * 1000).rounded())
+            UserDefaults.standard.set("\(id) · \(date.formatted(.iso8601.time(includingFractionalSeconds: true))) · \(elapsedMS) ms", forKey: "lastExpirationCallback")
             task.setTaskCompleted(success: false)
             DispatchQueue.main.async {
                 store.recordExpiration(id, at: date, uptime: uptime, started: started)

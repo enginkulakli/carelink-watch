@@ -12,7 +12,7 @@ enum WatchSharedReading {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: suite)
     }
 
-    static var appGroupAvailable: Bool { sharedDefaults != nil }
+    static var appGroupAvailable: Bool { groupContainer != nil }
 
     private static var sharedDefaults: UserDefaults? {
         guard groupContainer != nil else {
@@ -28,6 +28,11 @@ enum WatchSharedReading {
     }
 
     static func latest(forWatchApp: Bool) -> GlucoseSnapshot? {
+        if let url = groupContainer?.appendingPathComponent("glucose-snapshot.json"),
+           let data = try? Data(contentsOf: url),
+           let snapshot = try? JSONDecoder().decode(GlucoseSnapshot.self, from: data),
+           snapshot.isValid() { return snapshot }
+        // Read snapshots written by older versions until the first new delivery.
         let defaults = sharedDefaults ?? (forWatchApp ? .standard : nil)
         if let data = defaults?.data(forKey: snapshotKey),
            let snapshot = try? JSONDecoder().decode(GlucoseSnapshot.self, from: data),
@@ -40,20 +45,15 @@ enum WatchSharedReading {
 
     static func save(_ snapshot: GlucoseSnapshot) throws -> Date? {
         let data = try JSONEncoder().encode(snapshot)
-        let shared = sharedDefaults
-        let defaults = shared ?? .standard
-        defaults.set(data, forKey: snapshotKey)
-        defaults.removeObject(forKey: key)
-        let measurement = snapshot.payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
-        log.notice("Watch snapshot accepted; measurement: \(measurement, privacy: .public)")
-        if shared != nil {
-            UserDefaults.standard.removeObject(forKey: key)
-            UserDefaults.standard.removeObject(forKey: snapshotKey)
+        if let directory = groupContainer {
+            let url = directory.appendingPathComponent("glucose-snapshot.json")
+            try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
             let requestedAt = Date()
             WidgetCenter.shared.reloadTimelines(ofKind: complicationKind)
             log.notice("Watch snapshot saved; complication reload requested")
             return requestedAt
         } else {
+            UserDefaults.standard.set(data, forKey: snapshotKey)
             log.notice("Watch snapshot saved locally; complication App Group unavailable")
             return nil
         }
@@ -63,20 +63,27 @@ enum WatchSharedReading {
         groupContainer?.appendingPathComponent("complication-timeline-diagnostic.json")
     }
 
+    struct TimelineReceipt: Codable {
+        let date: Date
+        let snapshotSentAt: Date?
+    }
+
     // A timestamp written by the extension. The app reads the file directly across processes.
-    static func recordTimelineRequest(at date: Date) {
+    static func recordTimelineRequest(at date: Date, snapshot: GlucoseSnapshot?) {
         guard let url = timelineDiagnosticURL else { return }
         do {
-            try JSONEncoder().encode(date).write(to: url, options: .atomic)
+            try JSONEncoder().encode(TimelineReceipt(date: date, snapshotSentAt: snapshot?.sentAt)).write(to: url, options: .atomic)
         } catch {
             log.error("Complication timeline diagnostic could not be written")
         }
     }
 
-    static func lastTimelineRequest() throws -> Date? {
+    static func lastTimelineRequest() throws -> TimelineReceipt? {
         guard let url = timelineDiagnosticURL else { return nil }
         do {
-            return try JSONDecoder().decode(Date.self, from: Data(contentsOf: url))
+            let data = try Data(contentsOf: url)
+            if let receipt = try? JSONDecoder().decode(TimelineReceipt.self, from: data) { return receipt }
+            return TimelineReceipt(date: try JSONDecoder().decode(Date.self, from: data), snapshotSentAt: nil)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             return nil
         }

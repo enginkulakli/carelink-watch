@@ -1,7 +1,16 @@
 import SwiftUI
 
+import WatchKit
+
+final class WatchBackgroundDelegate: NSObject, WKApplicationDelegate {
+    func handle(_ backgroundTasks: Set<WKRefreshBackgroundTask>) {
+        WatchReadingReceiver.shared.handle(backgroundTasks)
+    }
+}
+
 @main
 struct CareLinkWatchApp: App {
+    @WKApplicationDelegateAdaptor(WatchBackgroundDelegate.self) private var delegate
     @StateObject private var receiver = WatchReadingReceiver.shared
 
     init() { WatchReadingReceiver.shared.start() }

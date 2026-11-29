@@ -8,7 +8,11 @@ final class WatchReadingSender: NSObject, ObservableObject, WCSessionDelegate {
     static let shared = WatchReadingSender()
     private let log = Logger(subsystem: "com.enginkulakli.carelinkwatch", category: "WatchSync")
     @Published private(set) var lastQueued = UserDefaults.standard.string(forKey: "lastWatchQueueDiagnostic") ?? "Kayıt yok"
-    private var pendingPayload: Data?
+    private let pendingKey = "pendingWatchSnapshot"
+    private var pendingPayload: Data? {
+        get { UserDefaults.standard.data(forKey: pendingKey) }
+        set { UserDefaults.standard.set(newValue, forKey: pendingKey) }
+    }
 
     func start() {
         guard WCSession.isSupported() else { return }
@@ -35,6 +39,12 @@ final class WatchReadingSender: NSObject, ObservableObject, WCSessionDelegate {
         }
         do {
             try session.updateApplicationContext(context)
+            #if !targetEnvironment(simulator)
+            if !session.isReachable, session.isComplicationEnabled,
+               session.remainingComplicationUserInfoTransfers > 0 {
+                session.transferCurrentComplicationUserInfo(context)
+            }
+            #endif
             pendingPayload = nil
             let measurement = (try? JSONDecoder().decode(GlucoseSnapshot.self, from: data))?.payload?.reading.measuredAt
             let stamp = measurement?.formatted(date: .abbreviated, time: .standard) ?? "Ölçüm yok"

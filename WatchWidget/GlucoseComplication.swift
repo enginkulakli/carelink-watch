@@ -20,16 +20,17 @@ struct GlucoseProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<GlucoseEntry>) -> Void) {
         let now = Date()
+        let snapshot = WatchSharedReading.latest(forWatchApp: false)
         if !context.isPreview {
-            WatchSharedReading.recordTimelineRequest(at: now)
+            WatchSharedReading.recordTimelineRequest(at: now, snapshot: snapshot)
         }
-        let payload = WatchSharedReading.load()
+        let payload = snapshot?.payload
         let measurement = payload?.reading.measuredAt.formatted(date: .abbreviated, time: .standard) ?? "none"
         Self.log.notice("Timeline requested; measurement read: \(measurement, privacy: .public)")
         let entries = (payload?.timelineDates(from: now) ?? [now]).map {
             GlucoseEntry(date: $0, payload: payload)
         }
-        completion(Timeline(entries: entries, policy: .never))
+        completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
     }
 }
 

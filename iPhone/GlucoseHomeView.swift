@@ -115,6 +115,7 @@ private struct RefreshDiagnosticsView: View {
                      "Son ön plana geliş", "Son sahne durumu", "Ön plan sorgusu", "Son başarılı CareLink sorgusu"], id: \.self) { label in
                 LabeledContent(label, value: store.diagnostics[label] ?? "Kayıt yok")
             }
+            LabeledContent("Son süre sonu bildirimi", value: UserDefaults.standard.string(forKey: "lastExpirationCallback") ?? "Kayıt yok")
             LabeledContent("Son Watch kuyruğu", value: sender.lastQueued)
         }
         .navigationTitle("Tanılama")

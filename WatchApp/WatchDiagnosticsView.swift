@@ -7,6 +7,8 @@ struct WatchDiagnosticsView: View {
         List {
             Section("Watch teslimatı") {
                 dateRow("Son kabul edilen snapshot", receiver.diagnostics.receivedAt)
+                dateRow("Son arka plan teslimi", receiver.diagnostics.backgroundReceipt)
+                dateRow("Arka planda alınan ölçüm", receiver.diagnostics.backgroundMeasurement)
                 dateRow("Ölçüm zamanı", receiver.payload?.reading.measuredAt)
                 row("Snapshot aktarımı", receiver.diagnostics.deliveryMethod?.rawValue ?? "Kayıt yok")
                 row("Son bağlantı olayı", receiver.diagnostics.event?.rawValue ?? "Kayıt yok")
@@ -24,7 +26,7 @@ struct WatchDiagnosticsView: View {
                 dateRow("Son yenileme isteği (Watch)", receiver.diagnostics.reloadRequestedAt)
                 TimelineView(.periodic(from: .now, by: 5)) { _ in
                     if WatchSharedReading.appGroupAvailable {
-                        row("App Group (Watch)", "Erişilebilir")
+                        row("App Group (Watch)", "Kapsayıcı bulundu")
                         timelineRow
                     } else {
                         row("App Group (Watch)", "Erişim yok")
@@ -41,8 +43,11 @@ struct WatchDiagnosticsView: View {
     private var timelineRow: some View {
         let title = "Son timeline isteği (WidgetKit)"
         do {
-            let date = try WatchSharedReading.lastTimelineRequest()
-            return row(title, date?.formatted(date: .abbreviated, time: .standard) ?? "Kayıt yok")
+            let receipt = try WatchSharedReading.lastTimelineRequest()
+            let latest = WatchSharedReading.latest(forWatchApp: true)
+            let matched = receipt?.snapshotSentAt != nil && receipt?.snapshotSentAt == latest?.sentAt
+            return row(title, [receipt?.date.formatted(date: .abbreviated, time: .standard) ?? "Kayıt yok",
+                               matched ? "Widget son paketi okudu" : "Son paket doğrulanmadı"].joined(separator: " · "))
         } catch {
             return row(title, "Ortak kayıt okunamadı")
         }

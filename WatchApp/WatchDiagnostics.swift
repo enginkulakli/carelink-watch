@@ -4,6 +4,7 @@ struct WatchDiagnostics: Codable {
     enum Event: String, Codable {
         case cachedContext = "Oturum açılışında önbellek"
         case applicationContext = "Uygulama bağlamı"
+        case userInfo = "Arka plan kullanıcı bilgisi"
         case message = "Anlık mesaj"
     }
 
@@ -20,6 +21,8 @@ struct WatchDiagnostics: Codable {
     var outcome: Outcome?
     var activationFailed = false
     var receivedAt: Date?
+    var backgroundReceipt: Date?
+    var backgroundMeasurement: Date?
     var deliveryMethod: Event?
     var reloadRequestedAt: Date?
 
