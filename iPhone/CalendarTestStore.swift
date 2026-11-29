@@ -82,19 +82,20 @@ final class CalendarTestStore: ObservableObject {
         // Automatic runs never request access or pick a calendar.
         if trigger != .manual {
             guard automaticWrites, defaults.string(forKey: Self.selectionKey) != nil else {
-                Self.log.debug("Automatic calendar write skipped; disabled or no calendar selected")
+                let origin = trigger.rawValue
+                Self.log.notice("Calendar write skipped (\(origin, privacy: .public)); disabled or no calendar selected")
                 return
             }
         }
         let origin = trigger.rawValue
         guard let calendar = writableSelection() else {
             let status = EKEventStore.authorizationStatus(for: .event).rawValue
-            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); authorization: \(status, privacy: .public), writable selection unavailable")
+            Self.log.notice("Calendar write skipped (\(origin, privacy: .public)); authorization: \(status, privacy: .public), writable selection unavailable")
             return
         }
         let now = Date()
         guard let snapshot = CalendarTestSnapshot(reading: reading, now: now, timing: timing) else {
-            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); future measurement")
+            Self.log.notice("Calendar write skipped (\(origin, privacy: .public)); future measurement")
             message = "Ölçüm saati ileride görünüyor. Pompa saatini kontrol edin."
             return
         }
@@ -105,11 +106,11 @@ final class CalendarTestStore: ObservableObject {
         ) {
         case .save: break
         case .older:
-            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); older measurement")
+            Self.log.notice("Calendar write skipped (\(origin, privacy: .public)); older measurement")
             message = "Takvimde daha yeni bir ölçüm var."
             return
         case .alreadyRecorded:
-            Self.log.info("Calendar write skipped (\(origin, privacy: .public)); measurement already recorded")
+            Self.log.notice("Calendar write skipped (\(origin, privacy: .public)); measurement already recorded")
             message = "Son ölçüm Takvim’de kayıtlı."
             return
         }
@@ -129,7 +130,9 @@ final class CalendarTestStore: ObservableObject {
             try events.commit()
             defaults.set(event.eventIdentifier, forKey: eventKey(for: calendar))
             let mode = timing.rawValue
-            Self.log.info("Calendar event saved (\(origin, privacy: .public)); timing: \(mode, privacy: .public)")
+            let startUTC = snapshot.start.formatted(.iso8601)
+            let endUTC = snapshot.end.formatted(.iso8601)
+            Self.log.notice("Calendar event saved (\(origin, privacy: .public)); timing: \(mode, privacy: .public), start: \(startUTC, privacy: .public), end: \(endUTC, privacy: .public)")
             let start = snapshot.start.formatted(date: .omitted, time: .shortened)
             let end = snapshot.end.formatted(date: .omitted, time: .shortened)
             let source = switch trigger {

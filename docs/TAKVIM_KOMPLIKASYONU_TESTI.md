@@ -26,3 +26,28 @@
 App Group uyarıları özel Watch komplikasyonu ve iPhone widget paylaşımıyla ilgilidir. `CareLinkCalendarPoC` yalnız iPhone hedefini derler ve EventKit üzerinden Apple Takvim’i kullanır. Bu şema App Group gerektirmez.
 
 [Apple EventKit izinleri](https://developer.apple.com/documentation/eventkit/accessing-calendar-using-eventkit-and-eventkitui) · [Watch Takvim ayarları](https://support.apple.com/en-euro/guide/watch/apd1b51754cc/watchos) · [Apple arka plan zamanlaması](https://developer.apple.com/documentation/backgroundtasks/bgtaskrequest/earliestbegindate)
+
+## Arka planı tek oturumda tanılama
+
+1. Bu daldan `CareLinkCalendarPoC` şemasını mevcut iPhone kurulumunun üzerine yükleyin.
+   Demo kapalı, **Takvime otomatik yaz** açık ve iPhone’da **Arka Planda Uygulama Yenile** etkin olsun.
+   Mac Konsol’da iPhone’u seçip `com.enginkulakli.carelinkwatch` alt sistemini filtreleyin.
+   Uygulamayı bir kez açın, Xcode hata ayıklayıcısından ayırın ve Ana Ekran’a dönün.
+   Uygulama değiştiricisinden yukarı kaydırıp kapatmayın. **Yenile**'ye basmanız gerekmez.
+2. `Refresh handler registered: true` başlatma kaydını, `Refresh request accepted` veya
+   `already pending` isteği, `Background refresh delivered` ise iOS'un görevi teslim ettiğini gösterir.
+   Teslimden sonra sorgu sonucuna, `Calendar event saved (background)` veya yazımın atlanma
+   nedenine ve aynı çalışma kimliğinin `completed` satırına bakın. `expired: true` iOS’un süre
+   sonu çağrısının çalışmayı bitirdiğini gösterir. `success: true` CareLink sorgusunun tamamlandığını
+   gösterir. EventKit kaydı için ayrı Takvim satırına bakın. Kabul veya bekleme kaydı olup teslim
+   kaydı yoksa gözlem süresinde görev teslimi doğrulanmamıştır. Beş dakika beklemek tek başına
+   bir hata ölçütü değildir.
+3. `saved (background)` görülürse logdaki UTC başlangıç ve bitiş saatlerini iPhone Takvim’deki
+   etkinlikle karşılaştırın. Watch Takvim’de **aynı başlık ve ölçüm saati** görünürse o etkinlik saate
+   ulaşmıştır. Etkinlik yaklaşırken veya sürerken Modüler kadrandaki **Programınız** alanına bakın.
+   Etkinlik aralığı geçmişse ve kadran testi hâlâ açık kaldıysa, mevcut ölçümü bir kez
+   **Yaklaşan (+5 dk)** ile yazın. Bu test etkinliği 30 dakika sürer. Test sırasında yeni bir otomatik
+   yazımın pencereyi değiştirmemesi için otomatik yazmayı geçici olarak kapatıp ardından yeniden açın.
+
+Doğal iOS teslimi görülmezse geliştirici, [Apple’ın cihaz üzerindeki Xcode tanılama adımlarıyla](https://developer.apple.com/documentation/backgroundtasks/starting-and-terminating-tasks-during-development)
+başlatma ve süre sonu yollarını ayrı ayrı sınayabilir. Bu işlem doğal zamanlamayı doğrulamaz.
