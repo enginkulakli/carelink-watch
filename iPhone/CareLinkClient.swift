@@ -39,7 +39,6 @@ struct CareLinkSession: Codable {
 
 final class CareLinkClient: NSObject, URLSessionTaskDelegate {
     private let api = "https://carelink.minimed.eu/api/carepartner/v2"
-    private let display = "https://clcloud.minimed.eu/connect/carepartner/v13/display/message"
     private let configuration = "https://carelink.minimed.eu/configs/v1/carepartner_auth0_ous_sso_config_v1.json"
 
     private func request(
@@ -111,8 +110,9 @@ final class CareLinkClient: NSObject, URLSessionTaskDelegate {
             throw CareLinkError.patientSelection
         }
         let body = try JSONEncoder().encode(["username": username, "role": "carepartner", "patientId": patient.username])
+        let display = CareLinkReadingDecoder.euCarePartnerV13
         let data = try await request(display, credentials: session, body: body)
-        return try CareLinkReadingDecoder.decode(data, pumpTimeZone: pumpTimeZone)
+        return try CareLinkReadingDecoder.decode(data, source: display, pumpTimeZone: pumpTimeZone)
     }
 
     private struct SSO: Decodable {

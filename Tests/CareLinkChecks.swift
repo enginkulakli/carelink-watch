@@ -9,8 +9,11 @@ enum CareLinkChecks {
         {"lastSG":{"sg":126,"datetime":"2023-11-15T01:13:20+0300"},
          "lastSGTrend":"DOWN","bgUnits":"mg/dL"}
         """
-        func decode(_ json: String, zone: TimeZone? = nil, at date: Date = now) throws -> GlucoseReading {
-            try CareLinkReadingDecoder.decode(Data(json.utf8), pumpTimeZone: zone, now: date)
+        func decode(
+            _ json: String, zone: TimeZone? = nil, at date: Date = now,
+            source: String = CareLinkReadingDecoder.euCarePartnerV13
+        ) throws -> GlucoseReading {
+            try CareLinkReadingDecoder.decode(Data(json.utf8), source: source, pumpTimeZone: zone, now: date)
         }
         let expected = GlucoseReading(valueMgDl: 126, trend: .falling, measuredAt: measuredAt)
         let direct = try decode(synthetic)
@@ -25,10 +28,27 @@ enum CareLinkChecks {
             _ = try decode(local)
             preconditionFailure("Offsetless sample accepted without a pump time zone")
         } catch CareLinkError.invalidReading {}
+        let withoutDisplayUnit = """
+        {"lastSG":{"sg":126,"timestamp":"2023-11-14T22:13:20Z"},"lastSGTrend":"DOWN"}
+        """
+        let withoutUnit = try decode(withoutDisplayUnit)
+        precondition(withoutUnit == expected)
+
+        let mmolDisplay = try decode(
+            "{\"patientData\":" + synthetic.replacingOccurrences(of: "mg/dL", with: "MMOL_L") + "}"
+        )
+        precondition(mmolDisplay == expected)
+
         do {
-            _ = try decode(synthetic.replacingOccurrences(of: "mg/dL", with: "mmol/L"))
-            preconditionFailure("Unverified unit accepted")
+            _ = try decode(synthetic, source: "https://clcloud.minimed.eu/connect/carepartner/v14/display/message")
+            preconditionFailure("Unverified endpoint accepted")
         } catch CareLinkError.unverifiedUnit {}
+        for value in ["7.0", "7.2", "401"] {
+            do {
+                _ = try decode(synthetic.replacingOccurrences(of: "126", with: value))
+                preconditionFailure("Invalid raw SG accepted")
+            } catch CareLinkError.invalidReading {}
+        }
         do {
             _ = try decode(synthetic, at: measuredAt.addingTimeInterval(-61))
             preconditionFailure("Future sample accepted")

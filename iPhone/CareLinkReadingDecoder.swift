@@ -1,12 +1,12 @@
 import Foundation
 
 enum CareLinkReadingDecoder {
+    static let euCarePartnerV13 = "https://clcloud.minimed.eu/connect/carepartner/v13/display/message"
+
     private struct Envelope: Decodable { let patientData: SensorData }
     private struct SensorData: Decodable {
         let lastSG: Sample
         let lastSGTrend: String?
-        let bgUnits: String?
-        let bgunits: String?
     }
     private struct Sample: Decodable {
         let sg: Int
@@ -14,7 +14,13 @@ enum CareLinkReadingDecoder {
         let datetime: String?
     }
 
-    static func decode(_ data: Data, pumpTimeZone: TimeZone?, now: Date = .now) throws -> GlucoseReading {
+    static func decode(
+        _ data: Data, source: String, pumpTimeZone: TimeZone?, now: Date = .now
+    ) throws -> GlucoseReading {
+        // EU CarePartner v13 sends raw SG in mg/dL. bgUnits describes account display.
+        // See docs/CARELINK_INTEGRATION.md for the observed endpoint behavior.
+        guard source == euCarePartnerV13 else { throw CareLinkError.unverifiedUnit }
+
         let decoder = JSONDecoder()
         let response: SensorData
         do {
@@ -25,10 +31,6 @@ enum CareLinkReadingDecoder {
             }
         } catch {
             throw CareLinkError.invalidReading
-        }
-        let units = [response.bgUnits, response.bgunits].compactMap { $0 }
-        guard !units.isEmpty, units.allSatisfy({ $0.lowercased() == "mg/dl" }) else {
-            throw CareLinkError.unverifiedUnit
         }
         let sample = response.lastSG
         guard (40...400).contains(sample.sg),
