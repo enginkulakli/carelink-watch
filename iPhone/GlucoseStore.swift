@@ -129,6 +129,11 @@ final class GlucoseStore: ObservableObject {
                 updateWidget(.reading(payload))
                 if !allowDemo { Self.log.info("Background refresh received no newer snapshot") }
             }
+            #if CALENDAR_POC
+            if reading.measuredAt >= (payload?.reading.measuredAt ?? reading.measuredAt) {
+                CalendarTestStore.shared.write(reading, trigger: allowDemo ? .foreground : .background)
+            }
+            #endif
             message = nil
         } catch {
             guard !Task.isCancelled else { return }
@@ -162,11 +167,15 @@ final class GlucoseStore: ObservableObject {
     }
 
     func scheduleBackground() {
-        #if !CALENDAR_POC
         guard hasSession else { return }
         let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
         request.earliestBeginDate = .now.addingTimeInterval(Self.interval)
-        let status = UIApplication.shared.backgroundRefreshStatus.rawValue
+        let refreshStatus = UIApplication.shared.backgroundRefreshStatus
+        let status = refreshStatus.rawValue
+        guard refreshStatus == .available else {
+            Self.log.info("Refresh request skipped; background refresh status: \(status, privacy: .public)")
+            return
+        }
         do {
             try BGTaskScheduler.shared.submit(request)
             Self.log.info("Refresh request submitted; background refresh status: \(status, privacy: .public)")
@@ -174,6 +183,5 @@ final class GlucoseStore: ObservableObject {
             let code = (error as NSError).code
             Self.log.error("Refresh request rejected; scheduler code: \(code, privacy: .public), background refresh status: \(status, privacy: .public)")
         }
-        #endif
     }
 }

@@ -16,6 +16,7 @@ targetTemplates:
     platform: iOS
     sources:
       - path: iPhone
+        excludes: [Info.plist]
       - path: PhoneWidget/PhoneWidgetState.swift
       - path: PhoneWidget/PhoneWidgetStorage.swift
       - path: Shared
@@ -46,6 +47,14 @@ targets:
         embed: true
   CareLinkCalendarPoC:
     templates: [CareLinkPhone]
+    info:
+      path: Config/CalendarPoC/Info.plist
+      properties:
+        UILaunchScreen: {}
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.enginkulakli.carelinkwatch.refresh
+        UIBackgroundModes:
+          - fetch
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.carelinkwatch.calendarpoc

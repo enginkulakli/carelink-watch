@@ -4,7 +4,7 @@ import UIKit
 
 struct CalendarTestView: View {
     @ObservedObject var store: GlucoseStore
-    @StateObject private var calendar = CalendarTestStore()
+    @ObservedObject private var calendar = CalendarTestStore.shared
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
 
@@ -20,6 +20,9 @@ struct CalendarTestView: View {
                                 calendar.select(choice)
                             }
                         }
+                        if calendar.selected != nil {
+                            Button("Takvim seçimini kaldır") { calendar.clearSelection() }
+                        }
                         Button("Takvimleri yeniden yükle") { calendar.reload() }
                     } label: {
                         Text(calendar.selected.map { "\($0.title) · \($0.source.title)" } ?? "Test takvimi seç")
@@ -28,6 +31,12 @@ struct CalendarTestView: View {
                         Text("Yazılabilir “CareLink Test” takvimi bulunamadı.")
                             .font(.footnote)
                     }
+                    #if CALENDAR_POC
+                    if calendar.selected != nil {
+                        Text("Yeni CareLink ölçümleri seçili takvime otomatik yazılır. Arka plan yenilemesini iOS zamanlar.")
+                            .font(.footnote)
+                    }
+                    #endif
                     Button("Takvime test ölçümü yaz") {
                         guard let reading = liveReading else { return }
                         calendar.write(reading)
