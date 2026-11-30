@@ -1,0 +1,20 @@
+name: CareLinkMenu
+targets:
+  CareLinkMenu:
+    type: application
+    platform: macOS
+    deploymentTarget: "13.0"
+    sources:
+      - Menu.swift
+      - ../iPhone/CareLinkAuthCoordinator.swift
+      - ../iPhone/CareLinkSessionStore.swift
+      - ../iPhone/CareLinkClient.swift
+      - ../iPhone/CareLinkReadingDecoder.swift
+      - ../Shared/GlucoseReading.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.CareLinkMenu
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_IDENTITY: "-"
+        SWIFT_VERSION: "5.0"

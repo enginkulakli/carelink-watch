@@ -1,0 +1,314 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		2B71DDE7B53AA31CF6AA9786 /* Menu.swift in Sources */ = {isa = PBXBuildFile; fileRef = CD9CF64F3F121575FECD5F81 /* Menu.swift */; };
+		43D3D0863E88CB3CBFDDD5D9 /* CareLinkAuthCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4A23CEE7C1F97513CE9D5E6 /* CareLinkAuthCoordinator.swift */; };
+		4AF299ADD91A0EF19067E620 /* CareLinkClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D3E95708A8C771BEFB0107D /* CareLinkClient.swift */; };
+		8FA3C8BCDA8A4312DA9E98A7 /* CareLinkReadingDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 289D1B34FC3382AB0675D61D /* CareLinkReadingDecoder.swift */; };
+		E09AA608E4E161F2C10D022E /* CareLinkSessionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 860B3724784E660BAC23E418 /* CareLinkSessionStore.swift */; };
+		F2D569445DF5A25DEC4C3B71 /* GlucoseReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC740BC4300C33B05BE450A /* GlucoseReading.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		289D1B34FC3382AB0675D61D /* CareLinkReadingDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareLinkReadingDecoder.swift; sourceTree = "<group>"; };
+		860B3724784E660BAC23E418 /* CareLinkSessionStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareLinkSessionStore.swift; sourceTree = "<group>"; };
+		8D3E95708A8C771BEFB0107D /* CareLinkClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareLinkClient.swift; sourceTree = "<group>"; };
+		AEB525E24E1F1B8EDEB6824D /* CareLinkMenu.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CareLinkMenu.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		BCC740BC4300C33B05BE450A /* GlucoseReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlucoseReading.swift; sourceTree = "<group>"; };
+		CD9CF64F3F121575FECD5F81 /* Menu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Menu.swift; sourceTree = "<group>"; };
+		E4A23CEE7C1F97513CE9D5E6 /* CareLinkAuthCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CareLinkAuthCoordinator.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		1A5D7B8BCCD20334DA0B8E9B = {
+			isa = PBXGroup;
+			children = (
+				CD9CF64F3F121575FECD5F81 /* Menu.swift */,
+				C0602263DECCACA12FC7145D /* iPhone */,
+				C203E41755BBD4AA3920D1B3 /* Shared */,
+				F93D4D0AFDDA570A2C875977 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C0602263DECCACA12FC7145D /* iPhone */ = {
+			isa = PBXGroup;
+			children = (
+				E4A23CEE7C1F97513CE9D5E6 /* CareLinkAuthCoordinator.swift */,
+				8D3E95708A8C771BEFB0107D /* CareLinkClient.swift */,
+				289D1B34FC3382AB0675D61D /* CareLinkReadingDecoder.swift */,
+				860B3724784E660BAC23E418 /* CareLinkSessionStore.swift */,
+			);
+			name = iPhone;
+			path = ../iPhone;
+			sourceTree = "<group>";
+		};
+		C203E41755BBD4AA3920D1B3 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				BCC740BC4300C33B05BE450A /* GlucoseReading.swift */,
+			);
+			name = Shared;
+			path = ../Shared;
+			sourceTree = "<group>";
+		};
+		F93D4D0AFDDA570A2C875977 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				AEB525E24E1F1B8EDEB6824D /* CareLinkMenu.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4EB522DF7B94E3037C62B162 /* CareLinkMenu */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 866660FF3BD07DB7853774E6 /* Build configuration list for PBXNativeTarget "CareLinkMenu" */;
+			buildPhases = (
+				3078DAB4E342B9551AF37356 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = CareLinkMenu;
+			packageProductDependencies = (
+			);
+			productName = CareLinkMenu;
+			productReference = AEB525E24E1F1B8EDEB6824D /* CareLinkMenu.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		54454B598652F894D13399F7 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+				};
+			};
+			buildConfigurationList = CA928412327FEC50134788B5 /* Build configuration list for PBXProject "CareLinkMenu" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 1A5D7B8BCCD20334DA0B8E9B;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = F93D4D0AFDDA570A2C875977 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4EB522DF7B94E3037C62B162 /* CareLinkMenu */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		3078DAB4E342B9551AF37356 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				43D3D0863E88CB3CBFDDD5D9 /* CareLinkAuthCoordinator.swift in Sources */,
+				4AF299ADD91A0EF19067E620 /* CareLinkClient.swift in Sources */,
+				8FA3C8BCDA8A4312DA9E98A7 /* CareLinkReadingDecoder.swift in Sources */,
+				E09AA608E4E161F2C10D022E /* CareLinkSessionStore.swift in Sources */,
+				F2D569445DF5A25DEC4C3B71 /* GlucoseReading.swift in Sources */,
+				2B71DDE7B53AA31CF6AA9786 /* Menu.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		06172EA4FD81BF6B86CDF33A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		075709692BDB13749924AE49 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.enginkulakli.CareLinkMenu;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		1EDB33B7C2C441F6730281C5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		A8ED83CEC95E72CB475FFE79 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "-";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_LSUIElement = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.enginkulakli.CareLinkMenu;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		866660FF3BD07DB7853774E6 /* Build configuration list for PBXNativeTarget "CareLinkMenu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				075709692BDB13749924AE49 /* Debug */,
+				A8ED83CEC95E72CB475FFE79 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		CA928412327FEC50134788B5 /* Build configuration list for PBXProject "CareLinkMenu" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1EDB33B7C2C441F6730281C5 /* Debug */,
+				06172EA4FD81BF6B86CDF33A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 54454B598652F894D13399F7 /* Project object */;
+}
