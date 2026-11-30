@@ -8,7 +8,10 @@ final class Monitor: NSObject, ObservableObject {
     @Published var reading: GlucoseReading?
     @Published var status = "Oturum dosyanızı seçin"
     @Published var busy = false
-    private var next = Date.distantPast
+    @Published private(set) var lastAttempt: Date?
+    @Published private(set) var lastSuccess: Date?
+    @Published private(set) var trigger = ""
+    @Published private(set) var next = Date.distantPast
     private var lastStart = Date.distantPast
     private var delay: TimeInterval = 60
     private let auth = CareLinkAuthCoordinator()
@@ -21,24 +24,24 @@ final class Monitor: NSObject, ObservableObject {
             Task { @MainActor in self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
-        tick()
+        refresh(source: "Başlangıç")
     }
 
     @objc private func wake() {
         now = Date()
-        if now >= next { refresh() }
+        if now >= next { refresh(source: "Uyanma") }
     }
 
     private func tick() {
         now = Date()
-        if now >= next { refresh() }
+        if now >= next { refresh(source: "Otomatik") }
     }
 
     var label: String {
         GlucoseReading.label(reading)
     }
 
-    func refresh() {
+    func refresh(source: String = "Manuel") {
         guard !busy, Date().timeIntervalSince(lastStart) >= 10 else { return }
         lastStart = Date()
         busy = true
@@ -50,11 +53,14 @@ final class Monitor: NSObject, ObservableObject {
                     next = .distantFuture
                     return
                 }
+                lastAttempt = Date()
+                trigger = source
                 status = "Sorgulanıyor…"
                 let result = try await auth.fetch(pumpTimeZone: TimeZone(identifier: "Europe/Istanbul"))
                 let previous = reading?.measuredAt
                 if result.measuredAt >= (previous ?? .distantPast) { reading = result }
                 now = Date()
+                lastSuccess = now
                 status = previous.map { result.measuredAt <= $0 } == true ? "Bağlı · yeni ölçüm yok" : "Bağlı"
                 delay = 60
                 next = now.addingTimeInterval(300)
@@ -84,6 +90,8 @@ final class Monitor: NSObject, ObservableObject {
         do {
             try auth.importSession(url)
             reading = nil
+            lastAttempt = nil
+            lastSuccess = nil
             delay = 60
             lastStart = .distantPast
             refresh()
@@ -99,11 +107,22 @@ struct CareLinkMenu: App {
             if let r = monitor.reading {
                 Text("\(r.valueMgDl) mg/dL  \(r.arrows)")
                 Text("Ölçüm: \(r.time)")
-                Text("\(max(0, Int(monitor.now.timeIntervalSince(r.measuredAt) / 60))) dakika önce")
+                Text("Sensör ölçümü: \(max(0, Int(monitor.now.timeIntervalSince(r.measuredAt) / 60))) dakika önce")
                 if r.isStale(at: monitor.now) { Text("Ölçüm güncel değil") }
             }
             Text(monitor.status)
             Divider()
+            Menu("Sorgu bilgileri") {
+                if let attempt = monitor.lastAttempt {
+                    Text("Son deneme (\(monitor.trigger)): \(attempt.formatted(date: .abbreviated, time: .standard))")
+                } else { Text("Henüz sorgu yapılmadı") }
+                if let success = monitor.lastSuccess {
+                    Text("Son başarılı sorgu: \(success.formatted(date: .abbreviated, time: .standard))")
+                } else { Text("Henüz başarılı sorgu yok") }
+                if monitor.busy { Text("İşlem sürüyor") }
+                else if monitor.next == .distantFuture { Text("Otomatik sorgu için oturum gerekli") }
+                else { Text("Planlanan sorgu: \(monitor.next.formatted(date: .abbreviated, time: .standard))") }
+            }
             Button("Şimdi yenile") { monitor.refresh() }.disabled(monitor.busy)
             Button("CareLink oturumunu içe aktar…") { monitor.pickSession() }.disabled(monitor.busy)
             Text("Yardımcı gösterge · Alarmlar için pompayı kullanın")
