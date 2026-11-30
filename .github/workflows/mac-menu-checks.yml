@@ -1,0 +1,16 @@
+name: Mac menu checks
+on:
+  push:
+    branches: [feature/macos-menubar]
+    paths: ['Mac/**', '.github/workflows/mac-menu-checks.yml']
+jobs:
+  menu:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test on Apple Silicon
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -project Mac/CareLinkMenu.xcodeproj -scheme CareLinkMenu -configuration Release build
+          swiftc Mac/Tests/MenuChecks.swift Mac/CareLinkReadingDecoder.swift iPhone/CareLinkClient.swift -o "$RUNNER_TEMP/MenuChecks"
+          "$RUNNER_TEMP/MenuChecks"

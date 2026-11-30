@@ -35,9 +35,7 @@ final class Monitor: NSObject, ObservableObject {
     }
 
     var label: String {
-        guard let reading else { return "Şeker —" }
-        let prefix = reading.isStale(at: now) ? "ESKİ " : ""
-        return "\(prefix)\(reading.valueMgDl) \(reading.trend.symbol)"
+        GlucoseReading.label(reading)
     }
 
     func refresh() {
@@ -61,6 +59,7 @@ final class Monitor: NSObject, ObservableObject {
                 delay = 60
                 next = now.addingTimeInterval(300)
             } catch {
+                reading = GlucoseReading.afterFailure(error, previous: reading)
                 status = (error as? CareLinkError)?.message ?? "Bağlantı veya Anahtar Zinciri hatası"
                 if let issue = error as? CareLinkError, [.expired, .invalidSession].contains(issue) {
                     next = .distantFuture
@@ -98,9 +97,10 @@ struct CareLinkMenu: App {
     var body: some Scene {
         MenuBarExtra {
             if let r = monitor.reading {
-                Text("\(r.valueMgDl) mg/dL  \(r.trend.symbol)")
-                Text("Ölçüm: \(r.measuredAt.formatted())")
+                Text("\(r.valueMgDl) mg/dL  \(r.arrows)")
+                Text("Ölçüm: \(r.time)")
                 Text("\(max(0, Int(monitor.now.timeIntervalSince(r.measuredAt) / 60))) dakika önce")
+                if r.isStale(at: monitor.now) { Text("Ölçüm güncel değil") }
             }
             Text(monitor.status)
             Divider()

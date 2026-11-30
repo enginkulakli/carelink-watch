@@ -9,8 +9,7 @@ targets:
       - ../iPhone/CareLinkAuthCoordinator.swift
       - ../iPhone/CareLinkSessionStore.swift
       - ../iPhone/CareLinkClient.swift
-      - ../iPhone/CareLinkReadingDecoder.swift
-      - ../Shared/GlucoseReading.swift
+      - CareLinkReadingDecoder.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.enginkulakli.CareLinkMenu
