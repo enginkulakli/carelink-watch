@@ -12,6 +12,36 @@ final class Monitor: NSObject, ObservableObject {
     @Published private(set) var lastSuccess: Date?
     @Published private(set) var trigger = ""
     @Published private(set) var next = Date.distantPast
+    @Published private(set) var synchronized = false
+    private var retries = 0
+    private var estimatedInterval: TimeInterval = 300
+
+    private var uploadGrace: TimeInterval {
+        let value = UserDefaults.standard.object(forKey: "UploadGraceSeconds") as? NSNumber
+        return min(60, max(0, value?.doubleValue ?? 10))
+    }
+
+    private func plan(for measured: Date, previous: Date?, at now: Date) {
+        if previous.map({ measured > $0 }) ?? true {
+            retries = 0
+            let gap = previous.map { measured.timeIntervalSince($0) } ?? 300
+            // Only adjacent, near-five-minute samples inform the estimate.
+            estimatedInterval = (270...330).contains(gap) ? gap : 300
+        }
+        let anchor = max(measured, previous ?? measured)
+        let expected = anchor.addingTimeInterval(estimatedInterval + uploadGrace)
+        synchronized = true
+        if expected > now {
+            next = expected
+        } else if now.timeIntervalSince(expected) < 120 && retries < 2 {
+            retries += 1
+            next = now.addingTimeInterval(retries == 1 ? 25 : 50)
+        } else {
+            synchronized = false
+            next = now.addingTimeInterval(300)
+        }
+    }
+
     private var lastStart = Date.distantPast
     private var delay: TimeInterval = 60
     private let auth = CareLinkAuthCoordinator()
@@ -63,12 +93,16 @@ final class Monitor: NSObject, ObservableObject {
                 lastSuccess = now
                 status = previous.map { result.measuredAt <= $0 } == true ? "Bağlı · yeni ölçüm yok" : "Bağlı"
                 delay = 60
-                next = now.addingTimeInterval(300)
+                plan(for: result.measuredAt, previous: previous, at: now)
             } catch {
+                synchronized = false
                 reading = GlucoseReading.afterFailure(error, previous: reading)
                 status = (error as? CareLinkError)?.message ?? "Bağlantı veya Anahtar Zinciri hatası"
                 if let issue = error as? CareLinkError, [.expired, .invalidSession].contains(issue) {
                     next = .distantFuture
+                } else if let issue = error as? CareLinkError, [.invalidReading, .unverifiedUnit].contains(issue) {
+                    next = Date().addingTimeInterval(300)
+                    delay = 60
                 } else {
                     status += " · \(Int(delay / 60)) dk sonra tekrar"
                     next = Date().addingTimeInterval(delay)
@@ -113,6 +147,10 @@ struct CareLinkMenu: App {
             Text(monitor.status)
             Divider()
             Menu("Sorgu bilgileri") {
+                Text(monitor.synchronized ? "Sensöre senkronize" : "Standart aralık")
+                if let reading = monitor.reading {
+                    Text("Son sensör ölçümü: \(reading.time)")
+                } else { Text("Son sensör ölçümü: Veri yok") }
                 if let attempt = monitor.lastAttempt {
                     Text("Son deneme (\(monitor.trigger)): \(attempt.formatted(date: .abbreviated, time: .standard))")
                 } else { Text("Henüz sorgu yapılmadı") }

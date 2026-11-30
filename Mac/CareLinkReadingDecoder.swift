@@ -69,7 +69,7 @@ enum CareLinkReadingDecoder {
         guard (40...400).contains(sample.sg),
               let time = sample.timestamp ?? sample.datetime,
               let measuredAt = date(time, pumpTimeZone: pumpTimeZone),
-              measuredAt <= now.addingTimeInterval(60) else { throw CareLinkError.invalidReading }
+              measuredAt <= now else { throw CareLinkError.invalidReading }
         let arrows = ["UP": "↑", "UP_DOUBLE": "↑↑", "UP_TRIPLE": "↑↑↑",
                       "DOWN": "↓", "DOWN_DOUBLE": "↓↓", "DOWN_TRIPLE": "↓↓↓"]
         return GlucoseReading(valueMgDl: sample.sg, arrows: arrows[response.lastSGTrend ?? ""] ?? "",
