@@ -11,6 +11,17 @@ jobs:
       - name: Build and test on Apple Silicon
         run: |
           test "$(uname -m)" = arm64
-          xcodebuild -project Mac/CareLinkMenu.xcodeproj -scheme CareLinkMenu -configuration Release build
+          xcodebuild -project Mac/CareLinkMenu.xcodeproj -scheme CareLinkMenu -configuration Release -derivedDataPath "$RUNNER_TEMP/CareLinkBuild" build
           swiftc Mac/Tests/MenuChecks.swift Mac/CareLinkReadingDecoder.swift iPhone/CareLinkClient.swift -o "$RUNNER_TEMP/MenuChecks"
           "$RUNNER_TEMP/MenuChecks"
+      - name: Package standalone app
+        run: |
+          app="$RUNNER_TEMP/CareLinkBuild/Build/Products/Release/CareLinkMenu.app"
+          codesign --verify --strict "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/CareLinkMenu")" = arm64
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/CareLinkMenu-vNext-arm64.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CareLinkMenu-vNext-arm64
+          path: ${{ runner.temp }}/CareLinkMenu-vNext-arm64.zip
+          if-no-files-found: error
